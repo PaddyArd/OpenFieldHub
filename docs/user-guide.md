@@ -193,7 +193,7 @@ Choose **Source** beside a revision to set it, with a note such as the web addre
 - The tag counts for exactly these contents. An edited file starts again as a Community Draft, and going back to an earlier revision brings its tag back.
 - Only administrators can change or remove Internal Verified. In the app this is checked at the next sync. If the server refuses a change, the app takes it back and says so.
 - In an app without a server you are your own administrator. When you connect it, each person's tags go to the server with the rights that this person has there.
-- A device with several current files shows the least trusted tag in the list.
+- A device with several current files shows one tag for each different source in the list, the least trusted first. Files with the same source share a tag.
 
 Only GSDX and FDI packages can carry a signature that the program checks. For most GSD, GSDML, EDS, ESI and IODD files, **Vendor, Unsigned** is therefore the best that is possible without a check of your own. The checksum in a GSDML or IODD file is not a signature, because anyone can work it out again after a change.
 

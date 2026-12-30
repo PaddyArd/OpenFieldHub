@@ -217,6 +217,14 @@ internal static class Ui
         return tag;
     }
 
+    /// <summary>One tag for each source among the current files of a device, below each other.</summary>
+    public static StackPanel TrustTags(IReadOnlyCollection<string> states)
+    {
+        var tags = Col(3, [.. (states.Count == 0 ? [TrustStates.Unverified] : states).Select(TrustTag)]);
+        tags.VerticalAlignment = VerticalAlignment.Center;
+        return tags;
+    }
+
     /// <summary>What a file fits: from the file itself, typed in, or both.</summary>
     public static Border? FitsTag(string label, Compatibility c)
     {
