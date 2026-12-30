@@ -6,8 +6,18 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Added
+
+- **Catalogues as a source.** A workspace and the app can search a catalogue on another server and copy device files from it, with pictures and manuals. The new entry **Catalogues** in the menu does this. In a workspace, an administrator chooses the catalogues.
+- A copied file keeps a note of its address and checksum. A file that is Internal Verified in the catalogue is Unverified after it was copied, with a note.
+- `CATALOGUE_NETWORKS` allows a workspace to reach a catalogue in your own network. Without it, the server only connects to addresses on the internet. After an update with the Update button, fetch the new `docker-compose.yml` before you use it.
+
+## 3.0.0, 30 December 2026
+
 ### Before you update
 
+- **Servers of version 2.x are updated by hand this time**, because the program moved to another repository. The server guide has the steps under *Update by hand*. Back up first: version 2.x cannot open the library afterwards.
+- The Windows setup is not signed for Windows, so SmartScreen warns when you start it. Choose **More info**, then **Run anyway**.
 - **The Device File Repository is now called OpenFieldHub.** Install the new version over the old one. The library, the sign-in, the users, the backups and the certificate stay as they are. On Windows, a pin on the taskbar has to be made again.
 - On Debian and Ubuntu the packages are now called `openfieldhub` and `openfieldhub-readers`. They replace the old ones, and the old command goes on working. If you use the readers, install both packages in the same step.
 - Update the server before the apps. An app of this version does not sync with an older server. Apps of version 2.3 to 2.5 keep syncing with the new server, but do not show where files come from.
@@ -27,9 +37,6 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - **People can make their own accounts**, if you turn it on: with an email address that they confirm, or with Google, Microsoft or GitHub. It is off by default. The server guide describes it under *Let people sign up*.
 - People who signed up with an email address can choose a new password themselves when they forget it.
 - **People can send device files and suggestions to a catalogue.** An administrator approves or declines them on the new page **Submissions**. Until then nobody else sees them. The server guide describes it under *Files that people send*.
-- **Catalogues as a source.** A workspace and the app can search a catalogue on another server and copy device files from it, with pictures and manuals. The new entry **Catalogues** in the menu does this. In a workspace, an administrator chooses the catalogues.
-- A copied file keeps a note of its address and checksum. A file that is Internal Verified in the catalogue is Unverified after it was copied, with a note.
-- `CATALOGUE_NETWORKS` allows a workspace to reach a catalogue in your own network. Without it, the server only connects to addresses on the internet.
 - **Ratings in a catalogue.** Everyone with an account can give a file 1 to 5 stars. Everyone sees the average and the number of ratings. A rating does not change where a file comes from.
 - **Source of every device file**, as a tag with an icon and a name: **Internal Verified**, **Vendor Signed**, **Vendor, Unsigned**, **Community Draft**, **Unverified** and **Signature Broken**. It counts for one exact file, so an edited file never takes over the state of the one before. The user guide explains them under *Where a file comes from*.
 - Everyone who signs in can say where a file comes from, for one file or for all ticked devices. **Only administrators** can set, change or remove Internal Verified, on the web page and in the app.
