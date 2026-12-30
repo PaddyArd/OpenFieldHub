@@ -151,6 +151,11 @@ public sealed class AccessTests : IDisposable
         u- POST /api/sync/push
         us POST /api/trust
         u- PUT /api/blobs/{sha}
+        u- GET /api/catalogues
+        u- GET /api/catalogues/{id}/devices
+        u- POST /api/catalogues/{id}/devices/{device}/copy
+        s- POST /api/catalogues
+        s- DELETE /api/catalogues/{id}
         -u DELETE /api/submissions/{id}
         -u GET /api/submissions
         -u POST /api/submissions
@@ -204,7 +209,7 @@ public sealed class AccessTests : IDisposable
         foreach (var (inWorkspace, inCatalogue, method, pattern) in Table)
         {
             var level = catalogue ? inCatalogue : inWorkspace;
-            var path = pattern.Replace("{**rest}", "nothing/here").Replace("{id}", "x").Replace("{item}", "x").Replace("{version}", "x").Replace("{name}", "x").Replace("{sha}", new string('0', 64)).Replace("{fingerprint}", "x").Replace("{number}", "1");
+            var path = pattern.Replace("{**rest}", "nothing/here").Replace("{id}", "x").Replace("{item}", "x").Replace("{version}", "x").Replace("{name}", "x").Replace("{sha}", new string('0', 64)).Replace("{fingerprint}", "x").Replace("{number}", "1").Replace("{device}", "x");
             // Written in other ways, an address must not mean something else.
             foreach (var spelling in new[] { path, path.ToUpperInvariant(), path + "/", path.Replace("/api/", "/%61pi/") })
             {

@@ -64,7 +64,7 @@ public sealed class MainWindow : Window
         DockPanel.SetDock(_brand, Dock.Top);
         menu.Children.Add(_brand);
         menu.Children.Add(Col(2, Nav("browse", "Library", "browse", () => _browse ??= new BrowseView(this)), Nav("projects", "Projects", "project", () => new ProjectsView(this)), Nav("add", "Add files", "add", () => new AddView(this)),
-            Nav("compare", "Compare", "compare", () => new CompareView(this)), Nav("link", "PROFIBUS link", "link", () => new LinkView(this)), Nav("recycled", "Recycle bin", "trash", () => new RecycleView(this))));
+            Nav("compare", "Compare", "compare", () => new CompareView(this)), Nav("catalogues", "Catalogues", "catalogue", () => new CataloguesView(this)), Nav("link", "PROFIBUS link", "link", () => new LinkView(this)), Nav("recycled", "Recycle bin", "trash", () => new RecycleView(this))));
         _side = new Border { Child = menu, BorderThickness = new Thickness(0, 0, 1, 0) };
         _side[!Border.BackgroundProperty] = Resource("Nav"); _side[!Border.BorderBrushProperty] = Resource("Line");
 

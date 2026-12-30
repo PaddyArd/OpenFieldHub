@@ -107,6 +107,45 @@ public sealed class SyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_app_searches_a_catalogue_and_copies_from_it()
+    {
+        Stop(); Start(new Uri(_address).Port, ("SERVER_MODE", "catalogue")); await Ready();
+        using (var http = new HttpClient { BaseAddress = new Uri(_address) })
+        {
+            http.DefaultRequestHeaders.Add("X-DeviceRepo", "1");
+            (await http.PostAsJsonAsync("/api/auth/login", new { userName = "admin", password = "a long password" })).EnsureSuccessStatusCode();
+            (await http.PostAsync("/api/import", new MultipartFormDataContent { { new ByteArrayContent(Samples.GsdFile().Data), "files", Samples.GsdFile().Name }, { new ByteArrayContent(Samples.Eds().Data), "files", Samples.Eds().Name } })).EnsureSuccessStatusCode();
+        }
+        // A certificate that nobody has confirmed stops it, as with the app's own server.
+        using (var unknown = new CatalogueClient(new Catalogue("", _secure + "/")))
+        {
+            var problem = await Assert.ThrowsAsync<UntrustedCertificateException>(() => unknown.CheckAsync());
+            using var known = new CatalogueClient(new Catalogue("", _secure + "/", problem.Fingerprint));
+            await known.CheckAsync();
+        }
+        using var app = AppState.Open(Path.Combine(_folder.Path, "app"));
+        app.Repository.AddCatalogue(_address, null, app.Author);
+        await ViewTests.Session.Dispatch(async () =>
+        {
+            var window = new MainWindow(app) { Width = 700, Height = 700 };
+            window.Show(); window.Open("catalogues");
+            Button[] Named(Control root, string name) => [.. root.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && (b.Content as string == name || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == name)))];
+            async Task Until(Func<bool> done) { for (var i = 0; i < 100 && !done(); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); } Assert.True(done()); }
+            await Until(() => Named(window, "Copy").Length == 2);
+            ViewTests.Shot(window, "catalogues"); ViewTests.AssertFits(window, "catalogues");
+            Named(window, "Copy")[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Until(() => window.OwnedWindows.Count == 1);
+            Named(window.OwnedWindows[0], "Copy")[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Until(() => Named(window, "Open").Length == 1);
+            ViewTests.Shot(window, "catalogues-copied"); ViewTests.AssertFits(window, "catalogues");
+            Assert.Equal(1, app.Repository.Search(new()).Total);
+            window.Open("catalogues"); await Until(() => Named(window, "Open").Length == 1 && Named(window, "Copy").Length == 1);
+            window.Close();
+            return 0;
+        }, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task A_shared_project_is_deleted_on_request_and_the_choice_of_versions_goes_along()
     {
         using var office = AppState.Open(Path.Combine(_folder.Path, "office"));
