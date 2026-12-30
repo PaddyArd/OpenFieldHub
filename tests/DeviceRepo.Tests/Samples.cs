@@ -117,7 +117,17 @@ internal sealed class TempFolder : IDisposable
     public void Dispose()
     {
         // Windows does not delete files that are marked read-only, as the copies for other programs are.
-        foreach (var file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories)) if (file.IsReadOnly) file.IsReadOnly = false;
+        foreach (var file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories)) MakeWritable(file);
         try { Directory.Delete(Path, true); } catch (IOException) { }
+    }
+
+    /// <summary>
+    /// A file can go between listing and this, such as the -wal of a database when a test that runs beside this one empties the pools of SQLite.
+    /// It then counts as read-only, and changing that fails.
+    /// </summary>
+    internal static void MakeWritable(FileInfo file)
+    {
+        try { if (file.IsReadOnly) file.IsReadOnly = false; }
+        catch (Exception) when (!File.Exists(file.FullName)) { }
     }
 }
