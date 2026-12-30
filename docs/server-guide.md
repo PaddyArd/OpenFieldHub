@@ -40,7 +40,7 @@ Settings are in `.env`. Run `docker compose up -d` after a change.
 | `MAX_UPLOAD_MB` | `512` | Largest upload in one go. A single file can be 64 MB at most. |
 | `MIN_FREE_MB` | `1024` | Uploads are refused when less disk space than this would be left. |
 | `MEMORY_LIMIT` | `2g` | Most memory that the server may use. |
-| `UPDATE_TOKEN` | none | GitHub token, to look for new versions and offer the apps. See [Update](#update). |
+| `UPDATE_CHECK` | `on` | `off` stops the server from looking for new versions on GitHub and offering the apps. See [Update](#update). |
 | `TRUSTED_PROXY` | none | Addresses or networks of the reverse proxies in front of the server, separated by commas. See [Open a catalogue to the internet](#open-a-catalogue-to-the-internet). |
 | `VISITOR_REQUESTS` | `300` | Catalogue only: requests that one address can make in a minute. |
 | `VISITOR_DOWNLOADS` | `10` | Catalogue only: zips and comparisons that one address can ask for in a minute. |
@@ -562,15 +562,18 @@ A restore is therefore not a way to undo an edit. If an app has synced the edit,
 
 An administrator can update the server from the web page, under **Updates**. Nothing is ever installed without someone choosing **Update** there.
 
+## Looking for new versions
+
+The server asks GitHub twice a day for the newest version, and downloads the apps that match it. GitHub sees the server's internet address, but nothing about the library or the people who use it. To stop this, set `UPDATE_CHECK=off` in `.env` and run `docker compose up -d`. You then update by hand, and people get the apps from the [releases on GitHub](https://github.com/PaddyArd/OpenFieldHub/releases).
+
+Up to version 2.5 this needed a GitHub token. It is no longer used for anything, so remove `UPDATE_TOKEN` from `.env` and delete the token on GitHub.
+
 ## Set up the Update button
 
-1. Make a GitHub token. On GitHub, open **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens** and choose **Generate new token**. Under **Repository access** choose only this repository, and under **Permissions** give **Contents** the access **Read-only**. The token needs nothing else.
-2. In `.env` on the server, set `UPDATE_TOKEN` to the token and `COMPOSE_PROFILES` to `updater`.
-3. Run `docker compose up -d --build`.
+1. In `.env` on the server, set `COMPOSE_PROFILES` to `updater`.
+2. Run `docker compose up -d --build`.
 
-Treat the token like a password. Do not send it by chat or mail. It can read the program's source code, but change nothing. When it expires, the page **Updates** says so, and you put a new one in `.env` and run `docker compose up -d`.
-
-With only the token, the server looks for new versions and offers the apps, but there is no button.
+Without the helper, the server looks for new versions and offers the apps, but there is no button.
 
 > **What the update helper may do.** To replace the server's container, the helper needs control of Docker, and that means full control of the computer. It is therefore a container of its own, apart from the web server. It has no network and reads only one kind of request, which names a version and a downloaded file. It gives the new container the settings and rights of the old one, never those of an administrator of the system. Leave it off if you do not want this, and update by hand.
 
@@ -618,7 +621,7 @@ After an update with the button, the copy of the repository on the server is old
 
 ## Update the apps
 
-With `UPDATE_TOKEN` set, the server offers the installers that match it, for Windows and Linux. Everyone who can sign in finds them under **Get the app**. An app tells its user when the server has a newer one, with a button that downloads it. If an app is too old to sync, it says so, keeps working on its own, and sends its changes after the update.
+Unless `UPDATE_CHECK` is `off`, the server offers the installers that match it, for Windows and Linux. Everyone who can sign in finds them under **Get the app**. An app tells its user when the server has a newer one, with a button that downloads it. If an app is too old to sync, it says so, keeps working on its own, and sends its changes after the update.
 
 **Update the server before the apps**, because an app does not sync with a server that is too old for it.
 
@@ -638,12 +641,12 @@ The PROFIBUS link builder needs template files from Siemens' GSD tool, which can
 - Over HTTP, passwords and files cross the network unencrypted. Use the `https` address, and [turn HTTP off](#turn-off-http) once everyone has moved.
 - The private key is in the folder `https` of the volume. Only the server's own user can read it.
 - A catalogue can be [opened to the internet](#open-a-catalogue-to-the-internet). To reach a workspace from elsewhere, use a VPN, or put a reverse proxy in front of it. The proxy has to allow uploads as large as `MAX_UPLOAD_MB`.
-- The container of the server runs without root rights. It connects only to GitHub if `UPDATE_TOKEN` is set, and to the mail server and the services that you set up for [signing up](#let-people-sign-up). Pictures that are linked from the web are fetched by the browser.
+- The container of the server runs without root rights. It connects only to GitHub, unless `UPDATE_CHECK` is `off`, and to the mail server and the services that you set up for [signing up](#let-people-sign-up). Pictures that are linked from the web are fetched by the browser.
 - [Without signing in](#without-signing-in), people get nothing unless an administrator turns it on. Then they can only read, and only a few of them at a time can compare files or download a zip.
 - Anyone who can sign in can upload and delete documents. Deleted ones can be restored from the recycle bin. The web page shows PDF files in the browser's own viewer, and Markdown and text without running anything in them. Other types are only offered as a download.
 - The server cannot reach the nightly snapshots, so someone who breaks into it cannot delete them. The container that makes them has no network.
 - The update helper controls Docker and is off by default. [Update](#update) describes what it can do.
-- `.env` holds the first administrator's password, the GitHub token, and the secrets for mails and other services. It is left out of Git. Do not send it on.
+- `.env` holds the first administrator's password and the secrets for mails and other services. It is left out of Git. Do not send it on.
 
 # Solve problems
 
@@ -662,8 +665,9 @@ The PROFIBUS link builder needs template files from Siemens' GSD tool, which can
 | "The server is running out of disk space" on an upload | Make room on the disk of the server, or lower `MIN_FREE_MB`. |
 | **Updates** says that a release is not signed | Its publisher forgot to sign it, or it does not come from them. Ask before you go on. |
 | An upload is refused as too large | Raise `MAX_UPLOAD_MB`, or upload in parts. |
-| **Updates** says that the token is not accepted | It has expired or was removed. Make a new one, as described under Update. |
-| **Updates** says that there is no release | Nothing is published yet, or the token is for another repository. |
+| **Updates** says that the token is not accepted | It has expired or was removed. Remove `UPDATE_TOKEN` from `.env`, because it is not needed. |
+| **Updates** says that GitHub cannot be reached | Allow the server to reach `api.github.com` and the addresses that GitHub sends it on to, under `githubusercontent.com`. Or set `UPDATE_CHECK` to `off`. |
+| **Updates** says that there is no release | Nothing is published yet. |
 | The server does not return after an update | Run `docker compose logs updater`. `docker compose restart updater` makes it finish or go back. |
 | An app says that it is too old | Download the new one with the button in the app, or under **Get the app**. |
 | An app says that the server is too old | Update the server. The app keeps its changes until then. |

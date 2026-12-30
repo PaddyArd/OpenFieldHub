@@ -36,8 +36,12 @@ If you add a library or a font, or move to a new major version of one, add its l
 
 ## Report a problem
 
-Open an issue with the version, what you did, what happened and what you expected. For the app, add `error.log` from its library folder. The version is at the bottom of **Settings**.
+Choose a form under [New issue](https://github.com/PaddyArd/OpenFieldHub/issues/new/choose). There is one for problems, one for device files that are read wrongly, and one for ideas. Ask questions under [Discussions](https://github.com/PaddyArd/OpenFieldHub/discussions).
 
-Say if a device file is needed to show the problem, and attach it only if its vendor allows that.
+Attach a device file only if its vendor allows that. Remove passwords, customer names and server addresses from what you post.
 
-Do not put a security problem in an issue that others can read. Tell the owner of the repository directly.
+Do not put a security problem in an issue, because everyone can read it. [SECURITY.md](SECURITY.md) says how to report it in private.
+
+## Behaviour
+
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).

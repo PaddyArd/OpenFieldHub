@@ -52,7 +52,7 @@ export async function updates() {
   }
 
   function head(u) {
-    return h('div', { class: 'head' }, h('h1', { class: 'grow' }, 'Updates'), u?.hasToken && button('Look for updates', async () => draw(await api('POST', '/updates/check')), { icon: 'update' }));
+    return h('div', { class: 'head' }, h('h1', { class: 'grow' }, 'Updates'), u?.looks && button('Look for updates', async () => draw(await api('POST', '/updates/check')), { icon: 'update' }));
   }
 
   function draw(u) {
@@ -66,7 +66,7 @@ export async function updates() {
       u.work?.error && h('div', { class: 'note error', role: 'alert' }, `The update did not start. ${u.work.error}`),
       end && h('div', { class: 'note ' + (end.step === 'Failed' ? 'error' : 'info') }, end.step === 'Failed' ? `The update to version ${end.version} on ${date(end.finishedAt)} failed. ${end.message}` : `Updated from version ${end.from} to ${end.version} on ${date(end.finishedAt)} by ${end.by}. ${end.message ?? ''}`, end.backup && ` Backup: ${end.backup}.`),
       h('section', { class: 'panel pad col' }, h('h2', null, `This server runs version ${u.version}`),
-        !u.hasToken ? h('p', null, 'It cannot look for new versions yet. Set UPDATE_TOKEN in the settings on the server to turn this on. The server guide describes it under "Update".')
+        !u.looks ? h('p', null, 'It does not look for new versions, because UPDATE_CHECK is off in the settings on the server. The server guide describes it under "Update".')
           : u.problem ? h('div', { class: 'note warning' }, u.problem)
           : !l ? h('p', { class: 'muted' }, 'Looking for new versions.')
           : !l.newer ? h('p', null, 'This is the newest version.') : null,
@@ -77,6 +77,6 @@ export async function updates() {
             : !u.helper && h('div', { class: 'note warning' }, 'The update helper is not running, so there is no Update button. The server guide describes how to turn it on, and how to update by hand, under "Update".'),
           l.appsStop && h('div', { class: 'note warning' }, 'The apps that people use now cannot sync with this version. They get a notice with a download, and keep their work until they are updated.'),
           l.notes && h('div', { class: 'pre' }, l.notes))),
-      h('section', { class: 'panel pad col' }, h('h2', null, 'Apps'), h('p', null, u.apps && state.projects ? ['The apps of this version can be downloaded under ', h('a', { href: '#/apps' }, 'Get the app'), '.'] : u.appsProblem ?? (u.hasToken ? 'The apps for this version are being downloaded.' : 'With UPDATE_TOKEN set, the server also offers the apps that match it.'))));
+      h('section', { class: 'panel pad col' }, h('h2', null, 'Apps'), h('p', null, u.apps && state.projects ? ['The apps of this version can be downloaded under ', h('a', { href: '#/apps' }, 'Get the app'), '.'] : u.appsProblem ?? (u.looks ? 'The apps for this version are being downloaded.' : 'With UPDATE_CHECK on, the server also offers the apps that match it.'))));
   }
 }
