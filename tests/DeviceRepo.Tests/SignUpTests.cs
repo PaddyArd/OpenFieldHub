@@ -145,6 +145,112 @@ public sealed class SignUpTests : IDisposable
         Assert.Throws<DeviceRepoException>(() => People.Join(People.Begin(new Pending(Pending.Mail, "ann@example.com")), "anna", Password));
     }
 
+    private static readonly (string, string)[] Approval = [.. Everything.Where(s => s.Item1 != "SIGN_UP"), ("SIGN_UP", "approval"), ("PRIVACY_URL", "https://example.com/privacy")];
+
+    private async Task<HttpClient> Boss() { var http = Browser(); (await Post(http, "login", new { userName = "boss", password = Password })).EnsureSuccessStatusCode(); return http; }
+
+    [Theory]
+    [InlineData(ServerModes.Workspace)]
+    [InlineData(ServerModes.PrivateCatalogue)]
+    public async Task Someone_with_a_mail_waits_until_an_administrator_approves(string mode)
+    {
+        Start(mode, Approval);
+        var http = Browser();
+        var options = await http.GetFromJsonAsync<JsonElement>("/api/auth/options");
+        Assert.True(options.GetProperty("signUp").GetBoolean() && options.GetProperty("approval").GetBoolean()); Assert.Equal("https://example.com/privacy", options.GetProperty("privacy").GetString());
+        await Post(http, "signup", new { email = "ann@example.com" });
+        var token = await _mails.Token("join");
+        foreach (var about in new[] { null, " ", new string('x', 201), "\u200b\u200b\u200b" }) Assert.Equal(HttpStatusCode.BadRequest, (await Post(http, "join", new { token, userName = "ann", password = Password, about })).StatusCode);
+        var joined = await Post(http, "join", new { token, userName = "ann", password = Password, about = "Ann\nfrom Example" });
+        Assert.True((await joined.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("waiting").GetBoolean());
+        Assert.False(joined.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(c => c.Contains("devicerepo=")));
+
+        // No way leads in: not this browser, not the password, not the app, not a mailed link.
+        Assert.Null(await Me(http));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/devices")).StatusCode);
+        var refused = await Post(Browser(), "login", new { userName = "ann", password = Password });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode); Assert.Contains("approve", await Error(refused));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(Browser(), "login", new { userName = "ann", password = "a wrong password" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Post(Browser(), "token", new { userName = "ann", password = Password, computerName = "PC" })).StatusCode);
+        await Post(Browser(), "forgot", new { email = "ann@example.com" });
+        await Post(Browser(), "signup", new { email = "ANN@example.com" });
+        var mail = await _mails.Next();
+        Assert.Contains("already did", mail.Text); Assert.DoesNotContain("/#/", mail.Text);
+        // Nobody else gets the name or a second place.
+        Assert.Contains("is taken", await Error(await Post(Browser(), "join", new { token = People.Begin(new Pending(Pending.Mail, "eve@example.com")), userName = "Ann", password = Password, about = "Eve" })));
+        Assert.Throws<DeviceRepoException>(() => People.Join(People.Begin(new Pending(Pending.Mail, "ann@example.com")), "ann2", Password, "Ann"));
+        Assert.Throws<DeviceRepoException>(() => People.Add("ANN", Password, true));
+        Assert.DoesNotContain(People.List(), u => u.UserName == "ann");
+
+        // It waits on after a restart, also if approval is not needed any more.
+        Start(mode, Everything);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Post(Browser(), "login", new { userName = "ann", password = Password })).StatusCode);
+        var boss = await Boss();
+        Assert.Equal(1, (await boss.GetFromJsonAsync<JsonElement>("/api/info")).GetProperty("waitingSignUps").GetInt32());
+        Assert.Equal(0, (await Browser().GetFromJsonAsync<JsonElement>("/api/info")).GetProperty("waitingSignUps").GetInt32());
+        var waiting = (await boss.GetFromJsonAsync<List<WaitingSignUp>>("/api/sign-ups"))!.Single();
+        Assert.Equal(("ann", "ann@example.com", "Ann from Example"), (waiting.UserName, waiting.SignedUpWith, waiting.About));
+        Assert.Equal(HttpStatusCode.NoContent, (await boss.PostAsync($"/api/sign-ups/{waiting.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await boss.PostAsync($"/api/sign-ups/{waiting.Id}/approve", null)).StatusCode);
+        mail = await _mails.Next();
+        Assert.Equal("ann@example.com", mail.To); Assert.Contains("approved", mail.Subject);
+        var ann = Browser();
+        Assert.Equal(HttpStatusCode.OK, (await Post(ann, "login", new { userName = "ann", password = Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ann.GetAsync("/api/devices")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ann.GetAsync("/api/sign-ups")).StatusCode);
+        Assert.Equal((false, "ann@example.com"), People.List().Where(u => u.UserName == "ann").Select(u => (u.IsAdmin, u.SignedUpWith!)).Single());
+        Assert.Contains("approved after signing up", await boss.GetStringAsync("/api/audit"));
+    }
+
+    [Fact]
+    public async Task Someone_from_another_service_waits_as_well_and_can_be_declined()
+    {
+        Start(ServerModes.PrivateCatalogue, Approval);
+        var http = Browser();
+        Assert.Equal(Site + "/#/join", await Return(http, "google", await Away(http, "google")));
+        Assert.True((await (await Post(http, "join", new { userName = "gina", about = "Gina" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("waiting").GetBoolean());
+        Assert.Null(await Me(http));
+        Assert.Equal(Site + "/#/signin/waiting", await Return(http, "google", await Away(http, "google")));
+        Assert.Null(await Me(http));
+        // There is no password, so not even that someone waits is told.
+        foreach (var password in new[] { "", "decoy password" }) Assert.Equal(HttpStatusCode.Unauthorized, (await Post(Browser(), "login", new { userName = "gina", password })).StatusCode);
+
+        var boss = await Boss();
+        Assert.Equal(HttpStatusCode.NoContent, (await boss.PostAsync($"/api/sign-ups/{People.Waiting().Single().Id}/decline", null)).StatusCode);
+        Assert.Empty(People.Waiting());
+        Assert.DoesNotContain("gina", await boss.GetStringAsync("/api/audit"));
+        // Declined people can try again, and get in the same way once they are approved.
+        Assert.Equal(Site + "/#/join", await Return(http, "google", await Away(http, "google")));
+        await Post(http, "join", new { userName = "gina", about = "Gina again" });
+        (await boss.PostAsync($"/api/sign-ups/{People.Waiting().Single().Id}/approve", null)).EnsureSuccessStatusCode();
+        Assert.Equal(Site + "/#/browse", await Return(http, "google", await Away(http, "google")));
+        Assert.Equal("gina", await Me(http));
+    }
+
+    [Fact]
+    public void Only_so_many_can_wait_and_not_for_ever()
+    {
+        Start(settings: Approval);
+        for (var i = 0; i < Accounts.MostWaiting; i++) Assert.Null(People.Join(People.Begin(new Pending("github", Subject: "s" + i)), "user" + i, null, "Someone").Account);
+        var late = People.Begin(new Pending("github", Subject: "late"));
+        Assert.Contains("Too many", Assert.Throws<DeviceRepoException>(() => People.Join(late, "late", null, "Late")).Message);
+        // The sign-up is not used up by that.
+        People.Decline(People.Waiting()[0].Id);
+        People.Join(late, "late", null, "Late");
+
+        People.Begin(new Pending(Pending.Mail, "never@example.com"));
+        People.SignIn(People.List().Single(), "PC", isBrowser: true); People.SignedInFrom("boss", "203.0.113.9");
+        long Rows(string table) { using var db = new SqliteConnection($"Data Source={_folder["server"]}/accounts.db"); db.Open(); using var c = db.CreateCommand(); c.CommandText = "SELECT COUNT(*) FROM " + table; return (long)c.ExecuteScalar()!; }
+        People.RemoveExpired(DateTimeOffset.UtcNow.AddHours(23));
+        Assert.Equal((1, Accounts.MostWaiting, 1), (Rows("pending"), Rows("waiting"), Rows("sessions")));
+        People.RemoveExpired(DateTimeOffset.UtcNow.AddHours(25));
+        Assert.Equal((0, Accounts.MostWaiting, 1), (Rows("pending"), Rows("waiting"), Rows("sessions")));
+        People.RemoveExpired(DateTimeOffset.UtcNow.AddDays(31));
+        Assert.Equal((0, 0, 0, 1), (Rows("pending"), Rows("waiting"), Rows("sessions"), Rows("known_addresses")));
+        People.RemoveExpired(DateTimeOffset.UtcNow.AddDays(181));
+        Assert.Equal((0, 1), (Rows("known_addresses"), Rows("users")));
+    }
+
     [Fact]
     public async Task A_forgotten_password_is_replaced_with_a_mailed_link()
     {
@@ -293,7 +399,7 @@ public sealed class SignUpTests : IDisposable
         Assert.False(Read().Open); Assert.False(Read(("SIGN_UP", "")).Open);
         foreach (var settings in new (string, string)[][]
         {
-            [("SIGN_UP", "yes")], [("SIGN_UP", "on")], [("SIGN_UP", "on"), ("PUBLIC_URL", Site)], [("SMTP_HOST", "mail.example.com"), ("PUBLIC_URL", Site)],
+            [("SIGN_UP", "yes")], [("SIGN_UP", "approval")], [("PRIVACY_URL", "privacy.html")], [("PRIVACY_URL", "javascript:alert(1)")], [("SIGN_UP", "on")], [("SIGN_UP", "on"), ("PUBLIC_URL", Site)], [("SMTP_HOST", "mail.example.com"), ("PUBLIC_URL", Site)],
             [("SMTP_HOST", "mail.example.com"), ("MAIL_FROM", "a@example.com"), ("PUBLIC_URL", "http://files.example.com")], [("GITHUB_CLIENT_ID", "a"), ("GITHUB_CLIENT_SECRET", "b")],
         }) Assert.Throws<DeviceRepoException>(() => Read(settings));
         Assert.Equal(Site, Read(Everything).PublicUrl);

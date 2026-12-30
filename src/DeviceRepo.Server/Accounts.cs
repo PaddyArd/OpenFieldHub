@@ -17,6 +17,8 @@ public sealed record Pending(string Kind, string? Email = null, string? Subject 
     public static readonly TimeSpan ExternalLifetime = TimeSpan.FromMinutes(30);
     public static TimeSpan Lifetime(string kind) => kind switch { Mail => TimeSpan.FromHours(24), Reset => TimeSpan.FromHours(1), _ => ExternalLifetime };
 }
+/// <summary>Someone who signed up and may not sign in before an administrator has approved it.</summary>
+public sealed record WaitingSignUp(string Id, string UserName, string SignedUpWith, string About, DateTimeOffset CreatedAt);
 public sealed record SignedInComputer(string Id, string Name, bool IsBrowser, DateTimeOffset CreatedAt, DateTimeOffset LastSeen);
 
 /// <summary>People who may use the server, and their sign-ins. Kept apart from the device library, so it is never synced.</summary>
@@ -48,6 +50,9 @@ public sealed class Accounts
             CREATE TABLE IF NOT EXISTS pending (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, email TEXT COLLATE NOCASE, subject TEXT, user TEXT COLLATE NOCASE, created_at TEXT NOT NULL);
             -- Names of removed users, which nobody can choose for themselves.
             CREATE TABLE IF NOT EXISTS former_names (name TEXT PRIMARY KEY COLLATE NOCASE);
+            -- Those who wait for an administrator. Apart from the users, so that nothing here can take one of them for a user.
+            CREATE TABLE IF NOT EXISTS waiting (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, password TEXT NOT NULL, kind TEXT NOT NULL, email TEXT UNIQUE COLLATE NOCASE, subject TEXT,
+                about TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE (kind, subject));
             """);
     }
 
@@ -62,6 +67,7 @@ public sealed class Accounts
         if (name.Length is 0 or > 60 || name.Any(char.IsControl)) throw new DeviceRepoException("Enter a user name of up to 60 characters.");
         CheckPassword(password);
         if (Scalar("SELECT 1 FROM users WHERE name = $n", ("$n", name)) is not null) throw new DeviceRepoException($"There is already a user called {name}.");
+        if (Scalar("SELECT 1 FROM waiting WHERE name = $n", ("$n", name)) is not null) throw new DeviceRepoException($"Someone called {name} waits for approval. Approve or decline that first.");
         Run("INSERT INTO users (name, password, is_admin, created_at) VALUES ($n, $p, $a, $c)", ("$n", name), ("$p", HashPassword(password!)), ("$a", isAdmin), ("$c", Now()));
     }
 
@@ -117,8 +123,9 @@ public sealed class Accounts
         ?? throw new DeviceRepoException(reset ? "This link is no longer valid. Ask for a new one." : "This sign-up is no longer valid. Start again.");
 
     /// <summary>Makes the account that someone began with a confirmed address or another service. It is never an administrator.</summary>
-    /// <returns>The account, and the kind of the sign-up.</returns>
-    public (Account Account, string Kind) Join(string token, string name, string? password)
+    /// <param name="about">Who the person is, if an administrator has to approve the account first.</param>
+    /// <returns>The account, or null if it waits for approval, and the kind of the sign-up.</returns>
+    public (Account? Account, string Kind) Join(string token, string name, string? password, string? about = null)
     {
         var what = Begun(token, reset: false);
         if (what.Kind == Pending.Mail) CheckPassword(password);
@@ -127,19 +134,80 @@ public sealed class Accounts
         InTransaction((db, tx) =>
         {
             if (Exec(db, tx, "DELETE FROM pending WHERE hash = $h", ("$h", HashToken(token))) == 0) throw new DeviceRepoException("This sign-up is no longer valid. Start again.");
-            using (var taken = Command(db, tx, "SELECT 1 FROM users WHERE name = $n UNION SELECT 1 FROM former_names WHERE name = $n", ("$n", name)))
+            using (var taken = Command(db, tx, "SELECT 1 FROM users WHERE name = $n UNION SELECT 1 FROM former_names WHERE name = $n UNION SELECT 1 FROM waiting WHERE name = $n", ("$n", name)))
                 if (taken.ExecuteScalar() is not null) throw new DeviceRepoException($"The name {name} is taken. Choose another one.");
             using (var known = Command(db, tx, "SELECT 1 FROM emails WHERE email = $e UNION SELECT 1 FROM identities WHERE provider = $k AND subject = $s", ("$e", what.Email), ("$k", what.Kind), ("$s", what.Subject)))
                 if (known.ExecuteScalar() is not null) throw new DeviceRepoException("You already have an account. Sign in with it.");
-            Exec(db, tx, "INSERT INTO users (name, password, is_admin, created_at) VALUES ($n, $p, 0, $c)", ("$n", name), ("$p", hash), ("$c", Now()));
-            if (what.Kind == Pending.Mail)
-            {
-                Exec(db, tx, "INSERT INTO emails VALUES ($n, $e)", ("$n", name), ("$e", what.Email));
-                Exec(db, tx, "DELETE FROM pending WHERE email = $e", ("$e", what.Email));
-            }
-            else Exec(db, tx, "INSERT INTO identities VALUES ($k, $s, $n)", ("$k", what.Kind), ("$s", what.Subject), ("$n", name));
+            using (var waits = Command(db, tx, "SELECT 1 FROM waiting WHERE email = $e OR kind = $k AND subject = $s", ("$e", what.Email), ("$k", what.Kind), ("$s", what.Subject)))
+                if (waits.ExecuteScalar() is not null) throw new DeviceRepoException("You already signed up. An administrator has to approve it before you can sign in.");
+            if (what.Kind == Pending.Mail) Exec(db, tx, "DELETE FROM pending WHERE email = $e", ("$e", what.Email));
+            if (about is null) { Create(db, tx, name, hash, what.Kind, what.Email, what.Subject); return; }
+            using (var all = Command(db, tx, "SELECT COUNT(*) FROM waiting"))
+                if (Convert.ToInt32(all.ExecuteScalar()) >= MostWaiting) throw new DeviceRepoException("Too many people wait for approval at the moment. Try again later.");
+            Exec(db, tx, "INSERT INTO waiting VALUES ($i, $n, $p, $k, $e, $s, $a, $c)", ("$i", Guid.NewGuid().ToString("N")), ("$n", name), ("$p", hash), ("$k", what.Kind), ("$e", what.Email), ("$s", what.Subject), ("$a", about), ("$c", Now()));
         });
-        return (new Account(name, false, DateTimeOffset.UtcNow, null, false), what.Kind);
+        return (about is null ? new Account(name, false, DateTimeOffset.UtcNow, null, false) : null, what.Kind);
+    }
+
+    private static void Create(SqliteConnection db, SqliteTransaction tx, string name, string hash, string kind, string? email, string? subject)
+    {
+        Exec(db, tx, "INSERT INTO users (name, password, is_admin, created_at) VALUES ($n, $p, 0, $c)", ("$n", name), ("$p", hash), ("$c", Now()));
+        if (kind == Pending.Mail) Exec(db, tx, "INSERT INTO emails VALUES ($n, $e)", ("$n", name), ("$e", email));
+        else Exec(db, tx, "INSERT INTO identities VALUES ($k, $s, $n)", ("$k", kind), ("$s", subject), ("$n", name));
+    }
+
+    // ---------------------------------------------------------------- waiting for approval
+
+    /// <summary>Strangers can find the page, so the list must not grow without end.</summary>
+    public const int MostWaiting = 100;
+    /// <summary>After this time without a decision, a sign-up is deleted.</summary>
+    public static readonly TimeSpan LongestWait = TimeSpan.FromDays(30);
+
+    public List<WaitingSignUp> Waiting() => Read("SELECT id, name, kind, email, about, created_at FROM waiting WHERE created_at >= $o ORDER BY created_at",
+        r => new WaitingSignUp(r.GetString(0), r.GetString(1), Text(r, 3) ?? Provider.NameOf(r.GetString(2)), r.GetString(4), r.GetDateTimeOffset(5)), ("$o", Date(DateTimeOffset.UtcNow - LongestWait)));
+    public int CountWaiting() => Convert.ToInt32(Scalar("SELECT COUNT(*) FROM waiting WHERE created_at >= $o", ("$o", Date(DateTimeOffset.UtcNow - LongestWait))));
+
+    public bool WaitsWithEmail(string email) => Scalar("SELECT 1 FROM waiting WHERE email = $e", ("$e", email)) is not null;
+    public bool WaitsWithIdentity(string provider, string subject) => Scalar("SELECT 1 FROM waiting WHERE kind = $k AND subject = $s", ("$k", provider), ("$s", subject)) is not null;
+
+    /// <summary>Makes the account. What the person wrote about themselves is not needed any more, so it goes.</summary>
+    /// <param name="before">Runs with the name before anyone can sign in with it.</param>
+    /// <returns>The name, and the email address if there is one.</returns>
+    public (string Name, string? Email) Approve(string id, Action<string> before)
+    {
+        (string, string?) done = default;
+        InTransaction((db, tx) =>
+        {
+            string name, hash, kind; string? email, subject;
+            using (var c = Command(db, tx, "SELECT name, password, kind, email, subject FROM waiting WHERE id = $i AND created_at >= $o", ("$i", id), ("$o", Date(DateTimeOffset.UtcNow - LongestWait))))
+            using (var r = c.ExecuteReader())
+            {
+                if (!r.Read()) throw NotWaiting();
+                (name, hash, kind, email, subject) = (r.GetString(0), r.GetString(1), r.GetString(2), Text(r, 3), Text(r, 4));
+            }
+            before(name);
+            Exec(db, tx, "DELETE FROM waiting WHERE id = $i", ("$i", id));
+            Create(db, tx, name, hash, kind, email, subject);
+            done = (name, email);
+        });
+        return done;
+    }
+
+    /// <summary>Deletes all that is known about the person, so that they can also sign up again.</summary>
+    public void Decline(string id) => InTransaction((db, tx) => { if (Exec(db, tx, "DELETE FROM waiting WHERE id = $i", ("$i", id)) == 0) throw NotWaiting(); });
+
+    private static NotFoundException NotWaiting() => new("This sign-up does not wait any more. Someone else may have decided on it.");
+
+    /// <summary>Removes the addresses of those who never finished signing up, those that nobody decided on, and old sign-ins.</summary>
+    public void RemoveExpired(DateTimeOffset now)
+    {
+        RemoveOldSignIns(now); RemoveOldAddresses(now);
+        InTransaction((db, tx) =>
+        {
+            foreach (var kind in Read("SELECT DISTINCT kind FROM pending", r => r.GetString(0)))
+                Exec(db, tx, "DELETE FROM pending WHERE kind = $k AND created_at < $o", ("$k", kind), ("$o", Date(now - Pending.Lifetime(kind))));
+            Exec(db, tx, "DELETE FROM waiting WHERE created_at < $o", ("$o", Date(now - LongestWait)));
+        });
     }
 
     /// <summary>Sets the password of whoever got the link. It ends all sign-ins, and does not lift a block.</summary>
@@ -168,11 +236,16 @@ public sealed class Accounts
     }
 
     /// <summary>Returns the account if the password is right. Takes as long for unknown names, so names cannot be guessed.</summary>
-    public Account? Check(string name, string password)
+    public Account? Check(string name, string password) => Check(name, password, out _);
+
+    /// <param name="waits">Whether the password is right, but an administrator has not approved the account yet.</param>
+    public Account? Check(string name, string password, out bool waits)
     {
         var row = Read("SELECT name, is_admin, created_at, password, disabled FROM users WHERE name = $n",
             r => (Account: new Account(r.GetString(0), r.GetBoolean(1), r.GetDateTimeOffset(2), null, r.GetBoolean(4)), Password: r.GetString(3)), ("$n", name)).FirstOrDefault();
-        var matches = VerifyPassword(password, row.Password is { Length: > 0 } stored ? stored : Decoy) && row.Password is { Length: > 0 };
+        var hash = row.Password ?? Scalar("SELECT password FROM waiting WHERE name = $n", ("$n", name)) as string;
+        var matches = VerifyPassword(password, hash is { Length: > 0 } stored ? stored : Decoy) && hash is { Length: > 0 };
+        waits = matches && row.Account is null;
         return matches && row.Account is { Disabled: false } ? row.Account : null;
     }
 
@@ -180,17 +253,21 @@ public sealed class Accounts
     {
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var now = DateTimeOffset.UtcNow;
-        Run("DELETE FROM sessions WHERE last_seen < CASE is_browser WHEN 1 THEN $b ELSE $a END OR created_at < CASE is_browser WHEN 1 THEN $lb ELSE $la END",
-            ("$b", Date(now - BrowserLifetime)), ("$a", Date(now - AppLifetime)), ("$lb", Date(now - LongestInBrowser)), ("$la", Date(now - LongestInApp)));
+        RemoveOldSignIns(now);
         Run("INSERT INTO sessions VALUES ($h, $i, $u, $c, $b, $n, $n)", ("$h", HashToken(token)), ("$i", Guid.NewGuid().ToString("N")), ("$u", account.UserName),
             ("$c", computer.Length > 100 ? computer[..100] : computer), ("$b", isBrowser), ("$n", Now()));
         return token;
     }
 
+    private void RemoveOldSignIns(DateTimeOffset now) =>
+        Run("DELETE FROM sessions WHERE last_seen < CASE is_browser WHEN 1 THEN $b ELSE $a END OR created_at < CASE is_browser WHEN 1 THEN $lb ELSE $la END",
+            ("$b", Date(now - BrowserLifetime)), ("$a", Date(now - AppLifetime)), ("$lb", Date(now - LongestInBrowser)), ("$la", Date(now - LongestInApp)));
+    private void RemoveOldAddresses(DateTimeOffset now) => Run("DELETE FROM known_addresses WHERE last_seen < $o", ("$o", Date(now - AppLifetime)));
+
     /// <summary>Remembers where someone got in with the right password.</summary>
     public void SignedInFrom(string user, string address)
     {
-        Run("DELETE FROM known_addresses WHERE last_seen < $o", ("$o", Date(DateTimeOffset.UtcNow - AppLifetime)));
+        RemoveOldAddresses(DateTimeOffset.UtcNow);
         Run("INSERT INTO known_addresses VALUES ($u, $a, $n) ON CONFLICT DO UPDATE SET last_seen = $n", ("$u", user), ("$a", address), ("$n", Now()));
     }
 

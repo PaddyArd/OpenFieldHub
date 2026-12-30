@@ -10,7 +10,7 @@ using DeviceRepo.Core.Storage;
 namespace DeviceRepo.Server;
 
 public sealed record MailAddressBody(string? Email);
-public sealed record NewOwnAccount(string? Token, string? UserName, string? Password);
+public sealed record NewOwnAccount(string? Token, string? UserName, string? Password, string? About = null);
 public sealed record NewOwnPassword(string? Token, string? Password);
 
 /// <summary>What the administrator of the container has set up for people who make their own accounts. Everything is off without settings.</summary>
@@ -18,6 +18,10 @@ public sealed class SignUpSettings
 {
     /// <summary>Whether people can make accounts. Those who have one can sign in with it either way.</summary>
     public bool Open { get; }
+    /// <summary>Whether an administrator has to approve each account before anyone can sign in with it.</summary>
+    public bool NeedsApproval { get; }
+    /// <summary>What whoever runs the server tells people about their data. Null if there is nothing.</summary>
+    public string? PrivacyUrl { get; }
     /// <summary>Where people reach the server, without a slash at the end. Never taken from a request, because a sender can put any name there.</summary>
     public string PublicUrl { get; }
     public bool SendsMail { get; }
@@ -31,12 +35,15 @@ public sealed class SignUpSettings
     public SignUpSettings(IConfiguration settings)
     {
         string? Text(string key) => settings[key]?.Trim() is { Length: > 0 } text ? text : null;
-        Open = Text("SIGN_UP")?.ToLowerInvariant() switch
+        (Open, NeedsApproval) = Text("SIGN_UP")?.ToLowerInvariant() switch
         {
-            null or "off" => false,
-            "on" => true,
-            var other => throw new DeviceRepoException($"SIGN_UP is \"{other}\". It can be \"on\" or \"off\"."),
+            null or "off" => (false, false),
+            "on" => (true, false),
+            "approval" => (true, true),
+            var other => throw new DeviceRepoException($"SIGN_UP is \"{other}\". It can be \"approval\", \"on\" or \"off\"."),
         };
+        PrivacyUrl = Text("PRIVACY_URL");
+        if (PrivacyUrl is not null && !(Uri.TryCreate(PrivacyUrl, UriKind.Absolute, out var notice) && notice.Scheme is "https" or "http")) throw new DeviceRepoException("PRIVACY_URL has to be the whole address of a web page, such as https://example.com/privacy.");
         PublicUrl = Text("PUBLIC_URL")?.TrimEnd('/') ?? "";
         SmtpHost = Text("SMTP_HOST") ?? "";
         SendsMail = SmtpHost.Length > 0;
@@ -46,7 +53,7 @@ public sealed class SignUpSettings
         if ((Open || SendsMail || Providers.Count > 0) && !(Uri.TryCreate(PublicUrl, UriKind.Absolute, out var url) && (url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback) && url.Query.Length == 0 && url.Fragment.Length == 0 && url.UserInfo.Length == 0))
             throw new DeviceRepoException("Signing up, mails and signing in with another service need PUBLIC_URL, the https address of this server, such as https://files.example.com.");
         if (SendsMail && !MailAddress.TryCreate(MailFrom, out _)) throw new DeviceRepoException("SMTP_HOST is set, so MAIL_FROM has to be the address that mails come from.");
-        if (Open && !SendsMail && Providers.Count == 0) throw new DeviceRepoException("SIGN_UP is on, but there is no way to sign up. Set SMTP_HOST, or the ID and secret of Google, Microsoft or GitHub.");
+        if (Open && !SendsMail && Providers.Count == 0) throw new DeviceRepoException("SIGN_UP is set, but there is no way to sign up. Set SMTP_HOST, or the ID and secret of Google, Microsoft or GitHub.");
     }
 }
 
@@ -121,7 +128,7 @@ internal static class SignUpEndpoints
 
         auth.MapGet("/options", (HttpContext http, SignUpSettings settings, Accounts accounts) => new
         {
-            signUp = settings.Open, mail = settings.SendsMail, providers = settings.Providers.Select(p => new { p.Id, p.Name }),
+            signUp = settings.Open, approval = settings.NeedsApproval, privacy = settings.PrivacyUrl, mail = settings.SendsMail, providers = settings.Providers.Select(p => new { p.Id, p.Name }),
             hasPassword = http.UserOrNull() is { } user && accounts.HasPassword(user.UserName),
         });
 
@@ -135,6 +142,8 @@ internal static class SignUpEndpoints
             // The answer is the same for an address with an account. Only its owner is told.
             if (accounts.WithEmail(email) is { } known)
                 mails.Add(email, "You already have an account", $"Someone, probably you, wanted to sign up at {settings.PublicUrl} with this address.\n\nYou already have an account there. Your user name is {known.UserName}. If you forgot your password, choose \"Forgot password\" on the sign-in page.\n\nIf it was not you, you can ignore this mail.\n");
+            else if (accounts.WaitsWithEmail(email))
+                mails.Add(email, "Your account waits for approval", $"Someone, probably you, wanted to sign up at {settings.PublicUrl} with this address.\n\nYou already did. An administrator has to approve your account before you can sign in.\n\nIf it was not you, you can ignore this mail.\n");
             else
                 mails.Add(email, "Confirm your address", $"Someone, probably you, wanted to sign up at {settings.PublicUrl} with this address.\n\nOpen this link to choose a user name and a password. It works once, for 24 hours:\n\n{settings.PublicUrl}/#/join/{accounts.Begin(new Pending(Pending.Mail, Email: email))}\n\nIf it was not you, you can ignore this mail. No account is made then.\n");
             return Results.NoContent();
@@ -169,8 +178,15 @@ internal static class SignUpEndpoints
             // Projects and the history know people by name, so nobody may take one that someone else had.
             if (repo.CountProjectsOf(name) > 0) throw new DeviceRepoException($"The name {name} is taken. Choose another one.");
             limits.CountAccount(http);
+            var about = settings.NeedsApproval ? About(body.About) : null;
             using var turn = http.RequestServices.GetRequiredService<Limits>().BeginPassword(known: false);
-            var (account, how) = accounts.Join(token, name, body.Password);
+            var (account, how) = accounts.Join(token, name, body.Password, about);
+            if (account is null)
+            {
+                http.Response.Cookies.Delete(JoinCookie, Options(settings, SameSiteMode.Strict, null));
+                log.Waits(http, Provider.NameOf(how));
+                return Results.Ok(new { waiting = true });
+            }
             repo.ForgetWhoDeleted(name);
             repo.ForgetSubmitter(name);
             http.Response.Cookies.Delete(JoinCookie, Options(settings, SameSiteMode.Strict, null));
@@ -214,9 +230,29 @@ internal static class SignUpEndpoints
                 ApiEndpoints.StartSession(http, accounts, account);
                 return Back("browse");
             }
+            if (accounts.WaitsWithIdentity(id, subject)) return Back("signin/waiting");
             if (!settings.Open) return Back("signin/unknown");
             http.Response.Cookies.Append(JoinCookie, accounts.Begin(new Pending(id, Subject: subject)), Options(settings, SameSiteMode.Strict, Pending.ExternalLifetime));
             return Back("join");
+        });
+
+        // ------------------------------------------------------------ approval
+        // By ID and not by name, because someone else can have taken the name since the list was shown.
+        var waiting = app.MapGroup("/api/sign-ups").DisableAntiforgery().ForAdministrators();
+        waiting.MapGet("", (Accounts accounts) => accounts.Waiting());
+        waiting.MapPost("/{id}/approve", (string id, HttpContext http, SignUpSettings settings, Accounts accounts, AccountLog log, MailQueue mails, Repository repo) =>
+        {
+            var (name, email) = accounts.Approve(id, name => { repo.ForgetWhoDeleted(name); repo.ForgetSubmitter(name); });
+            log.Approved(http, name);
+            if (email is not null && settings.SendsMail)
+                mails.Add(email, "Your account was approved", $"You can now sign in at {settings.PublicUrl} with the password that you chose. Your user name is {name}.\n");
+            return Results.NoContent();
+        });
+        waiting.MapPost("/{id}/decline", (string id, HttpContext http, Accounts accounts, AccountLog log) =>
+        {
+            accounts.Decline(id);
+            log.Declined(http);
+            return Results.NoContent();
         });
     }
 
@@ -231,6 +267,14 @@ internal static class SignUpEndpoints
         if (email.Length > 254 || email.Any(c => c is <= ' ' or > '~' or '<' or '>' or '"' or ',' or ';') || !MailAddress.TryCreate(email, out var parsed) || parsed.Address != email || !parsed.Host.Contains('.'))
             throw new DeviceRepoException("Enter an email address, such as name@example.com.");
         return email;
+    }
+
+    /// <summary>One line without invisible characters, so that it cannot pretend to be a part of the page.</summary>
+    private static string About(string? text)
+    {
+        var about = new string([.. (text ?? "").Select(c => char.IsControl(c) ? ' ' : c).Where(c => char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)]).Trim();
+        if (about.Length is < 2 or > 200) throw new DeviceRepoException("Say in up to 200 characters who you are, so that an administrator can recognise you.");
+        return about;
     }
 
     private static readonly string[] Reserved = ["admin", "administrator", "root", "server", "system", "support", "moderator", "catalogue", "visitor", "anonymous", "thelooneylab"];

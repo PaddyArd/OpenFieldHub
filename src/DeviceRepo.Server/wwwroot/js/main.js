@@ -34,7 +34,7 @@ const views = { browse, device, compare, projects, project, read, upload, link: 
 /** An entry of the menu. `first` ones stay in view on a phone, the others open with More. */
 const go = (to, label, i, first) => h('a', { href: '#/' + to, 'data-view': to, title: label, class: first ? 'first' : '' }, icon(i), h('span', { class: 'label' }, label));
 const narrow = matchMedia('(max-width: 1000px)');
-let main, menu, news, asked, copies;
+let main, menu, news, asked, people, copies;
 function frame() {
   main = h('main', { tabIndex: -1 });
   // Slim when someone chose so, or in a small window while they chose nothing.
@@ -51,7 +51,7 @@ function frame() {
     h('div', { class: 'brand' }, themed('logo', '', 'OpenFieldHub'), themed('mark', 'mark', 'OpenFieldHub')),
     state.user.visitor ? [go('browse', 'Library', 'browse', true), go('compare', 'Compare', 'compare', true), h('div', { class: 'grow' }), h('button', { class: 'first', title: 'Sign in', onclick: () => signIn() }, icon('account'), h('span', { class: 'label' }, 'Sign in'))]
       : [go('browse', 'Library', 'browse', true), state.projects && go('projects', 'Projects', 'project', true), go('compare', 'Compare', 'compare', true), state.edits && go('upload', 'Add files', 'add', true), state.mode === 'catalogue' && !state.user.isAdmin && go('submissions', 'Submit files', 'request', true), state.projects && go('catalogues', 'Catalogues', 'catalogue'), state.projects && go('link', 'PROFIBUS link', 'link'), state.edits && go('recycled', 'Recycle bin', 'trash'),
-        h('div', { class: 'grow' }), state.projects && go('apps', 'Get the app', 'download'), state.user.isAdmin && [asked = state.projects ? go('requests', 'Requests', 'request') : go('submissions', 'Submissions', 'request'), go('users', 'Users', 'users'), go('audit', 'Audit trail', 'document'), go('connection', 'Connection', 'lock'), copies = go('snapshots', 'Backups', 'copy'), news = go('updates', 'Updates', 'update')], go('account', state.user.userName, 'account')], theme, collapse, more);
+        h('div', { class: 'grow' }), state.projects && go('apps', 'Get the app', 'download'), state.user.isAdmin && [asked = state.projects ? go('requests', 'Requests', 'request') : go('submissions', 'Submissions', 'request'), people = go('users', 'Users', 'users'), go('audit', 'Audit trail', 'document'), go('connection', 'Connection', 'lock'), copies = go('snapshots', 'Backups', 'copy'), news = go('updates', 'Updates', 'update')], go('account', state.user.userName, 'account')], theme, collapse, more);
   fill(root, add2(box, h('div', { class: 'top' }, themed('logo', '', 'OpenFieldHub')), menu, main));
   if (state.user.isAdmin) lookForRequests();
   if (state.user.isAdmin) get('/updates').then(u => { if (u.latest?.newer) { news.classList.add('new'); news.title = `Version ${u.latest.version} is available`; } }, () => {});
@@ -60,7 +60,8 @@ function frame() {
 /** Marks the menu entry while someone waits for an administrator to decide. */
 export function lookForRequests() {
   if (!state.user?.isAdmin) return;
-  get('/info').then(({ openRequests: n }) => { asked.classList.toggle('new', n > 0); asked.classList.toggle('bad', n > 0); const name = state.projects ? 'Requests' : 'Submissions'; asked.title = n ? `${name}: ${n} to decide` : name; }, () => {});
+  const mark = (entry, name, n) => { entry.classList.toggle('new', n > 0); entry.classList.toggle('bad', n > 0); entry.title = n ? `${name}: ${n} to decide` : name; };
+  get('/info').then(i => { mark(asked, state.projects ? 'Requests' : 'Submissions', i.openRequests); mark(people, 'Users', i.waitingSignUps); }, () => {});
 }
 setInterval(lookForRequests, 120000);
 const add2 = (el, ...c) => { el.append(...c); return el; };

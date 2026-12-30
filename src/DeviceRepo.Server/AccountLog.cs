@@ -30,6 +30,10 @@ public sealed class AccountLog(ILogger<AccountLog> log, Accounts accounts, Repos
         log.LogInformation("{User} signed up with {How} from {Address}.", Clean(user), how, ApiEndpoints.Address(http));
         repo.Audit(user, "changed a user", $"{Clean(user)} signed up with {how}");
     }
+    /// <summary>Without the name, because nothing about the person may stay if they are declined.</summary>
+    public void Waits(HttpContext http, string how) => log.LogInformation("Someone signed up with {How} from {Address} and waits for approval.", how, ApiEndpoints.Address(http));
+    public void Approved(HttpContext http, string user) => Write(http, user, "approved after signing up");
+    public void Declined(HttpContext http) => Write(http, "Someone who signed up", "declined");
     public void Reset(HttpContext http, string user) => log.LogInformation("{User} chose a new password with a mailed link from {Address}.", Clean(user), ApiEndpoints.Address(http));
 
     public void Added(HttpContext http, NewUser user) => Write(http, user.UserName, user.IsAdmin ? "added as an administrator" : "added");

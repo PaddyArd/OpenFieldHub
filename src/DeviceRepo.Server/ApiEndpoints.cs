@@ -310,13 +310,15 @@ internal static class ApiEndpoints
         Action right;
         try { right = limiter.Begin(name, address); }
         catch (TooManyTriesException) { log.Blocked(http, name); throw; }
-        if (accounts.Check(name, body.Password ?? "") is { } account)
+        if (accounts.Check(name, body.Password ?? "", out var waits) is { } account)
         {
             right();
             accounts.SignedInFrom(account.UserName, address);
             log.SignedIn(http, account.UserName, computer);
             return account;
         }
+        // Only told to someone with the right password.
+        if (waits) { right(); throw new Refused(403, "Your account waits for an administrator to approve it. You can sign in after that."); }
         log.Refused(http, name);
         throw new Refused(401, "The user name or password is not correct.");
     }

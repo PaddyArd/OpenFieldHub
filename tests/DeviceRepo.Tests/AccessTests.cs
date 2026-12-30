@@ -175,6 +175,9 @@ public sealed class AccessTests : IDisposable
         ss GET /api/snapshots
         ss GET /api/updates
         ss GET /api/users
+        ss GET /api/sign-ups
+        ss POST /api/sign-ups/{id}/approve
+        ss POST /api/sign-ups/{id}/decline
         ss PATCH /api/settings
         ss PATCH /api/users/{name}
         s- POST /api/deletion-requests/{id}/decide
@@ -198,11 +201,13 @@ public sealed class AccessTests : IDisposable
         Assert.Equal(Table.Select(r => $"{r.Method} {r.Path}").Order(StringComparer.Ordinal), there.Order(StringComparer.Ordinal));
     }
 
-    [Theory, InlineData(false, false), InlineData(true, false), InlineData(false, true)]
-    public async Task Each_level_gets_exactly_what_the_table_says(bool visitorsAllowed, bool catalogue)
+    [Theory, InlineData(false, ServerModes.Workspace), InlineData(true, ServerModes.Workspace), InlineData(true, ServerModes.Catalogue), InlineData(false, ServerModes.PrivateCatalogue)]
+    public async Task Each_level_gets_exactly_what_the_table_says(bool visitorsAllowed, string mode)
     {
-        Library.AllowsVisitors = visitorsAllowed;
-        if (catalogue) { Restart(ServerModes.Catalogue); visitorsAllowed = true; }
+        var catalogue = mode != ServerModes.Workspace;
+        // What a workspace allowed must not open a private catalogue.
+        Library.AllowsVisitors = visitorsAllowed || catalogue;
+        if (catalogue) Restart(mode);
         var (visitor, ann) = (Visitor(), await Browser("ann"));
         // Anyone's sign-in would end with this one, so it is not called as ann.
         const string signOut = "/api/auth/logout";

@@ -13,8 +13,9 @@ internal static class SyncEndpoints
         var run = app.Services.GetRequiredService<Repository>().StartRun();
         app.MapGet("/api/info", (string? lastRun, HttpContext http, Repository repo) =>
             new ServerInfo("OpenFieldHub", repo.IsCatalogue && http.IsVisitor() ? "" : Security.Version, repo.LibraryId, http.UserOrNull()?.UserName, http.UserOrNull()?.IsAdmin ?? false,
-                run, lastRun is null || repo.GetSetting("run:" + lastRun) is not null, SyncClient.Protocol, http.RequestServices.GetRequiredService<Updates>().MinimumProtocol, http.RequestServices.GetRequiredService<Https>().Port, repo.IsCatalogue || repo.AllowsVisitors,
-                !repo.IsCatalogue && http.UserOrNull() is { } user ? repo.OwnSettings(user.UserName) : null, http.UserOrNull()?.IsAdmin != true ? 0 : repo.IsCatalogue ? repo.CountWaitingSubmissions() : repo.CountOpenRequests(), repo.Mode)).ForAnyone();
+                run, lastRun is null || repo.GetSetting("run:" + lastRun) is not null, SyncClient.Protocol, http.RequestServices.GetRequiredService<Updates>().MinimumProtocol, http.RequestServices.GetRequiredService<Https>().Port, repo.IsOpenToAnyone,
+                !repo.IsCatalogue && http.UserOrNull() is { } user ? repo.OwnSettings(user.UserName) : null, http.UserOrNull()?.IsAdmin != true ? 0 : repo.IsCatalogue ? repo.CountWaitingSubmissions() : repo.CountOpenRequests(), repo.Mode,
+                http.UserOrNull()?.IsAdmin == true ? http.RequestServices.GetRequiredService<Accounts>().CountWaiting() : 0)).ForAnyone();
 
         app.MapPost("/api/auth/token", (SignInRequest body, HttpContext http, Accounts accounts, SignInLimiter limiter, AccountLog log) =>
         {

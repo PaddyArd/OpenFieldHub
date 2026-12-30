@@ -130,6 +130,8 @@ public sealed class SnapshotTests : IDisposable
     {
         var accounts = new Accounts(Path.Combine(Data, "accounts.db"));
         accounts.SignIn(accounts.List()[0], "PC-UNIQUE-NAME", false);
+        accounts.Begin(new Pending(Pending.Mail, "PC-UNIQUE-NAME@example.com"));
+        accounts.Join(accounts.Begin(new Pending("github", Subject: "7")), "carl", null, "PC-UNIQUE-NAME");
         var run = _repo.StartRun();
         Directory.CreateDirectory(Path.Combine(Data, "https")); System.IO.File.WriteAllText(Path.Combine(Data, "https", "own.pfx"), "key");
         var name = Make().Make(Start);

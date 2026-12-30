@@ -64,7 +64,7 @@ internal static class Security
             if (Access.Of(http.GetEndpoint(), library.IsCatalogue) is not { } level) throw new Refused(403, library.IsCatalogue ? "This server is a catalogue. It has no projects, and the apps cannot connect to it." : "Only a catalogue has this, and this server is a workspace.");
             var signedIn = http.UserOrNull() is not null;
             // An app whose sign-in has ended has to hear that, and not get a visitor's answer.
-            var visits = level == Level.Visitor && !signedIn && bearer is null && (library.IsCatalogue || library.AllowsVisitors);
+            var visits = level == Level.Visitor && !signedIn && bearer is null && library.IsOpenToAnyone;
             // Anyone can have an account in a catalogue, so it does not let them send more either.
             if (!signedIn || http.IsVisitor() || http.Request.Path.StartsWithSegments("/api/auth"))
             {

@@ -113,7 +113,8 @@ app.MapFallback("/api/{**rest}", () => Results.Json(new { error = "There is noth
 // The page finds its files beside itself, so it is only served at its own address. The way back is relative too, because a proxy can have the server under a path.
 app.MapFallbackToFile("/", "index.html");
 app.MapFallback("/{**rest:nonfile}", (string? rest) => Results.Redirect(string.Concat(Enumerable.Repeat("../", (rest ?? "").Count(c => c == '/'))) is { Length: > 0 } up ? up : "./"));
-log.LogInformation("OpenFieldHub {Version}, a {Mode}, data in {Folder}", Security.Version, library.Mode, data);
+log.LogInformation("OpenFieldHub {Version}, a {Mode}, data in {Folder}", Security.Version, library.IsCatalogue && !library.IsOpenToAnyone ? "catalogue for people with an account" : library.Mode, data);
+if (app.Services.GetRequiredService<SignUpSettings>() is { Open: true, PrivacyUrl: null }) log.LogWarning("People can sign up, but PRIVACY_URL is not set, so they are not told what happens to their data.");
 var https = app.Services.GetRequiredService<Https>();
 if (https.Problem is not null) log.LogError("HTTPS: {Problem}", https.Problem);
 if (https.Status is { Certificate: { } certificate } status)

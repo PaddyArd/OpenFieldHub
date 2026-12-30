@@ -92,6 +92,14 @@ public sealed class CatalogueSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Nothing_is_copied_from_a_private_catalogue()
+    {
+        Start(ServerModes.PrivateCatalogue);
+        using var client = new CatalogueClient(Source, new Proxy(_server!.Server.CreateHandler()));
+        Assert.Contains("people with an account", (await Assert.ThrowsAsync<DeviceRepoException>(() => client.CheckAsync())).Message);
+    }
+
+    [Fact]
     public async Task A_workspace_is_no_catalogue()
     {
         Start(ServerModes.Workspace);
@@ -142,7 +150,7 @@ public sealed class CatalogueSourceTests : IDisposable
             {
                 HttpListenerContext c; try { c = await listener.GetContextAsync(); } catch { return; }
                 Interlocked.Increment(ref asked);
-                var text = c.Request.Url!.AbsolutePath == "/api/info" ? """{"product":"x","version":"","libraryId":"l","mode":"catalogue"}""" : """{"items":[],"total":0}""";
+                var text = c.Request.Url!.AbsolutePath == "/api/info" ? """{"product":"x","version":"","libraryId":"l","visitors":true,"mode":"catalogue"}""" : """{"items":[],"total":0}""";
                 c.Response.OutputStream.Write(Encoding.UTF8.GetBytes(text)); c.Response.Close();
             }
         });
