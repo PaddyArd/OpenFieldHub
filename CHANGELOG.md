@@ -6,8 +6,12 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+## 3.0.0, 30 December 2026
+
 ### Before you update
 
+- **Servers of version 2.x are updated by hand this time**, because the program moved to another repository. The server guide has the steps under *Update by hand*. Back up first: version 2.x cannot open the library afterwards.
+- The Windows setup is not signed for Windows, so SmartScreen warns when you start it. Choose **More info**, then **Run anyway**.
 - **The Device File Repository is now called OpenFieldHub.** Install the new version over the old one. The library, the sign-in, the users, the backups and the certificate stay as they are. On Windows, a pin on the taskbar has to be made again.
 - On Debian and Ubuntu the packages are now called `openfieldhub` and `openfieldhub-readers`. They replace the old ones, and the old command goes on working. If you use the readers, install both packages in the same step.
 - Update the server before the apps. An app of this version does not sync with an older server. Apps of version 2.3 to 2.5 keep syncing with the new server, but do not show where files come from.
