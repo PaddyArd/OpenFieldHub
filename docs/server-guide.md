@@ -80,7 +80,7 @@ A workspace is for a team that works together. A catalogue is for giving device 
 
 **A private catalogue** is a catalogue that only people with an account can look at. Set `SERVER_MODE=private-catalogue`. Users search, view, compare, download, send files and rate them, and only administrators change the library. Without signing in, nobody sees any device file. To open it to everyone later, set `SERVER_MODE=catalogue` and run `docker compose up -d`. The accounts and what people sent stay as they are. Other servers and the apps cannot copy files from a private catalogue, because they do not sign in to one.
 
-Everyone who can reach a catalogue that is not private can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page is the safer way to offer a manual.
+Everyone who can reach a catalogue that is not private can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page, under **Links** on the page of the device, is the safer way to offer a manual.
 
 To change the kind of a server, make a [backup](#back-up-and-restore), set `SERVER_MODE` and run `docker compose up -d`. After an update with the Update button, fetch the new version of the repository first, because an older `docker-compose.yml` does not pass the setting on. The audit trail records the change.
 

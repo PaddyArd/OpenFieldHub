@@ -19,9 +19,8 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 - Email addresses of people who never finished signing up, sign-ins that have run out and old addresses of sign-ins are now deleted within about an hour. Before, they stayed until someone else signed up or in.
 - Nightly snapshots no longer hold sign-ups that are not finished or not approved.
-
-### Changed
-
+- **Links have their own section on the page of a device**, for the vendor's page, manuals on the web and downloads. Links that were under **Manuals and documents** are now there, and nothing has to be moved by hand.
+- The filter **Has a manual** is now called **Has a manual or link**, because it always counted both.
 - **The library list shows every source of a device.** If the current files of a device come from different sources, each source has its own tag, in the web page and in the app. Before, only the least trusted one was there.
 
 ## 3.0.0, 30 December 2026
