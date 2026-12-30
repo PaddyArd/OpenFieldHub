@@ -13,7 +13,7 @@ const plain = (text, to) => h('a', { class: 'small', href: '#/' + to }, text);
 
 /** Shows one of the forms. `done` gets the person who is signed in then, `visit` lets someone look around. */
 export async function entry(root, what, arg, done, visit) {
-  const options = await get('/auth/options').catch(() => ({ providers: [] }));
+  const options = await get('/auth/options').catch(() => ({ providers: [], unknown: true }));
   const page = (title, text, inputs, action, submit, more) => {
     const error = h('div', { class: 'note error', hidden: true, role: 'alert' });
     const form = h('form', { class: 'panel', onsubmit: async e => {
@@ -36,6 +36,8 @@ export async function entry(root, what, arg, done, visit) {
     async v => { await api('POST', '/auth/signup', v); sent('If the address is right, a mail is on its way. Its link works for 24 hours. Look in the spam folder too.'); }, [options.providers.length > 0 && h('div', { class: 'other' }, services('Sign up')), back]);
   if (what === 'forgot' && options.mail) return page('Forgot password', 'You get a link by email, to choose a new one. This works if you signed up with an email address.', mail(), 'Send the link',
     async v => { await api('POST', '/auth/forgot', v); sent('If there is an account with this address, a mail is on its way. Its link works for an hour.'); }, back);
+  // Without them the page would not know what to ask for, and the server would refuse the account.
+  if (what === 'join' && options.unknown) return page('Something went wrong', 'The server did not say what it needs for an account. Load this page again in a moment.', null, null, null, back);
   if (what === 'join') return page('Choose your name', 'Others can see this name, so it does not have to be your real one. It cannot be changed later.',
     [field('User name', 'userName', '', { autocomplete: 'username', required: true, minLength: 3, maxLength: 40 }), arg && newPassword('Password, at least 10 characters'),
       options.approval && [field('Who are you?', 'about', '', { required: true, minLength: 2, maxLength: 200, autocomplete: 'off', placeholder: 'Your name and company' }), h('p', { class: 'small muted' }, 'So that an administrator can recognise you. Only administrators see this, and it is deleted once they decide.')]], options.approval ? 'Ask for the account' : 'Create the account',

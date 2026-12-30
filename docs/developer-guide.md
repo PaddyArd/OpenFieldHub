@@ -246,6 +246,7 @@ PDFium reads untrusted files in native code. Update the `bblanchon.PDFium` packa
 - An answer must not tell whether an email address has an account. Mails go through `MailQueue`, so that the time does not tell it either.
 - Use `Limits.Network` for anything that counts by address, and never read `X-Forwarded-For` yourself. The proxies in `TRUSTED_PROXY` have already been taken into account in `RemoteIpAddress`.
 - Send files with `Results.File` and `Blobs.Find`, not with `Blobs.Read`, which holds all of it in memory.
+- `Page.cs` gives out the scripts and styles at `v/<checksum>/`, which changes with each version. Cloudflare and others tell browsers to keep files for hours, whatever the server says, and an old script does not fit a new server. The names in `index.html` stay plain, and `Page.cs` puts the address in.
 - A proxy can have the server under a path, so every address on the web page is relative: `api/devices`, never `/api/devices`. `PagePathTests` checks this.
 - On the web page, `state.edits` says whether someone may change the library, and `state.projects` whether there are projects.
 - Visitors get copies that `ForVisitor` in `Access.cs` makes. They list what is shown, so a new field stays hidden until someone adds it there. Notes that became a document have an ID that `Identity.IsNotes` recognises, and are left out for them.
