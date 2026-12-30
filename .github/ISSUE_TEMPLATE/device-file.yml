@@ -1,0 +1,39 @@
+name: Device file is read wrongly
+description: A file is refused, or its vendor, model, network or other details are wrong or missing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Attach the file only if its vendor allows that. A link to the vendor's download page is better.
+  - type: input
+    id: format
+    attributes:
+      label: Format
+      placeholder: GSD, GSDML, EDS, XDD, ESI, IODD, CSP+, EDD, FDI
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Vendor, model and file name
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where can the file be downloaded?
+      placeholder: https://
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong, and what should it say?
+      description: If you can, copy the lines of the file that hold the right details.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of OpenFieldHub
+      placeholder: 3.0.0
+    validations:
+      required: true
