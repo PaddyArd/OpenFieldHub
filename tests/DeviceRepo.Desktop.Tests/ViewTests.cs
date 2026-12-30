@@ -291,4 +291,33 @@ public sealed class ViewTests : IDisposable
         void Click(string label) => window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && Label(b) == label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         static string? Label(Button b) => (b.Content as TextBlock)?.Text ?? ((b.Content as Panel)?.Children.LastOrDefault() as TextBlock)?.Text;
     }, CancellationToken.None);
+
+    [Fact]
+    public Task The_list_has_a_tag_for_each_source_of_a_device() => Session.Dispatch(async () =>
+    {
+        using var state = AppState.Open(_folder.Path);
+        var repo = state.Repository;
+        repo.Import([Samples.GsdFile(), Samples.GsdFile("EXWO0ABC.gsg", extra: "; de"), Samples.GsdFile("EXWO0ABC.gsf", extra: "; fr"), Samples.Eds()], new());
+        var lines = repo.GetDevice(repo.Search(new() { Formats = ["GSD"] }).Items[0].Id).Lines;
+        repo.SetTrust([lines[0].CurrentId], TrustStates.Vendor, null, "pat", false);
+        repo.SetTrust(lines.Skip(1).Select(l => l.CurrentId), TrustStates.Draft, null, "pat", false);
+
+        var window = new MainWindow(state) { Width = 1280, Height = 800 };
+        window.Show(); await Settle(); Shot(window, "browse-sources");
+        var rows = window.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsEffectivelyVisible).ToDictionary(r => ((DeviceSummary)r.DataContext!).Format);
+        // The least trusted first, and two files with the same source share a tag.
+        Assert.Equal([TrustStates.Label(TrustStates.Draft), TrustStates.Label(TrustStates.Vendor)], Tags(rows["GSD"]).Select(Label));
+        Assert.Equal([TrustStates.Label(TrustStates.Unverified)], Tags(rows["EDS"]).Select(Label));
+        Assert.InRange(rows["EDS"].Bounds.Height, 44, 46);
+        foreach (var tag in Tags(rows["GSD"]))
+        {
+            var top = tag.TranslatePoint(default, rows["GSD"])!.Value.Y;
+            Assert.True(top >= 0 && top + tag.Bounds.Height <= rows["GSD"].Bounds.Height, $"'{Label(tag)}' is cut off.");
+        }
+        window.Close();
+        return true;
+
+        static List<Border> Tags(DataGridRow row) => [.. row.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("trust"))];
+        static string? Label(Border tag) => tag.GetVisualDescendants().OfType<TextBlock>().Single().Text;
+    }, CancellationToken.None);
 }

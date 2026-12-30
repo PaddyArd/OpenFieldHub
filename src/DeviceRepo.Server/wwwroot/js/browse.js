@@ -2,7 +2,7 @@ import { h, fill, supporting, icon, button, iconButton, get, download, dialog, s
 import { navigate, state } from './main.js';
 import { addToProject } from './projects.js';
 import { downloadRevision } from './device.js';
-import { trustBadge, trustLabel, setTrust } from './trust.js';
+import { trustBadge, trustBadges, trustLabel, setTrust } from './trust.js';
 
 const groups = [['format', 'File type', 'formats'], ['vendor', 'Vendor', 'vendors'], ['category', 'Device type', 'categories'], ['network', 'Network', 'networks'], ['language', 'Language', 'languages'], ['trust', 'Source', 'trust']];
 const flags = [['conflicts', 'Has a conflict', 'conflicts'], ['modified', 'Edited here', 'modified'], ['picture', 'Has a picture', 'withPicture'], ['document', 'Has a manual', 'withDocument']];
@@ -85,7 +85,7 @@ export async function browse(params) {
       h('td', { class: 'tight', onclick: e => e.stopPropagation() }, h('input', { type: 'checkbox', checked: picked.has(d.id), 'aria-label': 'Select ' + deviceName(d), onchange: e => { e.target.checked ? picked.set(d.id, d) : picked.delete(d.id); drawStatus(); } })),
       h('td', { class: 'tight hide-m' }, thumb(d)), h('td', { class: 'name' }, h('a', { class: 'device-name', href: '#/device/' + d.id }, deviceName(d)), h('span', { class: 'small muted' }, d.vendor ?? 'Unknown vendor')),
       h('td', { class: 'tight' }, pill(d.format)), h('td', { class: 'mono tight' }, d.ident),
-      h('td', { class: 'hide-s hide-d hide-m' }, d.category), h('td', { class: 'hide-d' }, d.network), h('td', { class: 'tight' }, trustBadge(d.trust?.[0] ?? 'unverified')), h('td', { class: 'hide-s hide-d hide-m tight muted small' }, new Date(d.updatedAt).toLocaleDateString()),
+      h('td', { class: 'hide-s hide-d hide-m' }, d.category), h('td', { class: 'hide-d' }, d.network), h('td', { class: 'tight' }, trustBadges(d.trust)), h('td', { class: 'hide-s hide-d hide-m tight muted small' }, new Date(d.updatedAt).toLocaleDateString()),
       h('td', { class: 'tight' }, d.conflict && h('span', { class: 'tag bad' }, 'Conflict'), d.conflict && d.modified && ' ', d.modified && h('span', { class: 'tag' }, 'Edited')));
     return tr;
   }

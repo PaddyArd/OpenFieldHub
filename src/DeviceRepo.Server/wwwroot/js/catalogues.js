@@ -1,6 +1,6 @@
 import { h, fill, icon, button, get, api, dialog, confirm, field, select, check, plural, pill, toast } from './ui.js';
 import { refresh, state } from './main.js';
-import { trustBadge } from './trust.js';
+import { trustBadges } from './trust.js';
 
 /** Searches other servers that are catalogues, and copies from them. What they send is text that strangers wrote. */
 export async function catalogues(params) {
@@ -21,7 +21,7 @@ export async function catalogues(params) {
     if (done.problems.length) await dialog({ title: 'Some things were left out', body: done.problems.map(p => h('p', null, p)) });
     d.here = true; row.replaceWith(line({ ...d, id: d.id, local: done.deviceId }));
   };
-  const line = d => { const row = h('tr', null, h('td', null, d.vendor), h('td', null, h('div', null, d.model ?? d.ident ?? 'Unnamed device'), d.here && h('a', { class: 'small', href: '#/device/' + (d.local ?? d.id) }, 'In the library')), h('td', { class: 'mono hide-s' }, d.ident), h('td', { class: 'tight' }, pill(d.format)), h('td', { class: 'hide-s' }, d.trust.map(trustBadge)),
+  const line = d => { const row = h('tr', null, h('td', null, d.vendor), h('td', null, h('div', null, d.model ?? d.ident ?? 'Unnamed device'), d.here && h('a', { class: 'small', href: '#/device/' + (d.local ?? d.id) }, 'In the library')), h('td', { class: 'mono hide-s' }, d.ident), h('td', { class: 'tight' }, pill(d.format)), h('td', { class: 'hide-s' }, trustBadges(d.trust)),
     h('td', { class: 'tight' }, button(d.here ? 'Copy again' : 'Copy', () => copy(d, row), { kind: d.here ? 'plain' : '' }))); return row; };
   let turn = 0;
   const search = async () => {

@@ -12,6 +12,10 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - A copied file keeps a note of its address and checksum. A file that is Internal Verified in the catalogue is Unverified after it was copied, with a note.
 - `CATALOGUE_NETWORKS` allows a workspace to reach a catalogue in your own network. Without it, the server only connects to addresses on the internet. After an update with the Update button, fetch the new `docker-compose.yml` before you use it.
 
+### Changed
+
+- **The library list shows every source of a device.** If the current files of a device come from different sources, each source has its own tag, in the web page and in the app. Before, only the least trusted one was there.
+
 ## 3.0.0, 30 December 2026
 
 ### Before you update
