@@ -230,6 +230,7 @@ PDFium reads untrusted files in native code. Update the `bblanchon.PDFium` packa
 - Each route carries its level: `ForAnyone`, `ForVisitors` or `ForAdministrators`. A route without one needs a sign-in. Add every new route to the table in `AccessTests.cs`, which fails otherwise and tries each level against each route.
 - `SERVER_MODE` makes the server a workspace or a catalogue. In a catalogue, a route without a level is closed for everyone, unless `InCatalogue` says who may use it. `NotInCatalogue` closes one that has a level. The other routes keep theirs. `OnlyInCatalogue` closes a route in a workspace. The table in `AccessTests.cs` has a letter for each of the two modes.
 - `Repository.Mode.cs` holds the mode. It is a setting of the container and not of the library, so that a restored snapshot cannot turn a catalogue into a workspace. The library only remembers the last mode, to notice a change. In a catalogue, the daily cleaning leaves everything alone that belongs to projects. Anything new that runs out by time and belongs to projects needs the same.
+- A private catalogue is the mode `catalogue` with `IsOpenToAnyone` off. Ask `IsOpenToAnyone`, and not the mode, whether someone may look without signing in. It is a value of `SERVER_MODE` and not a setting of its own, so that an older server or `docker-compose.yml` refuses it instead of opening the catalogue.
 - `IsVisitor` means that someone gets a visitor's view: without a sign-in, and in a catalogue everyone who is not an administrator.
 - `Limits.cs` holds the limits of a catalogue. `CountRequest` runs for every request, `FewVisitorsAtOnce` also counts the expensive ones. A new route that costs much for a visitor needs `FewVisitorsAtOnce`, and `CheckSize` if it reads a whole file.
 - In a catalogue, people who are not administrators can only send small requests. A route that has to take more says so with `Access.Accepts`.
@@ -239,6 +240,8 @@ PDFium reads untrusted files in native code. Update the `bblanchon.PDFium` packa
 - `CatalogueClient` reads another server that is a catalogue, for the app and for a workspace. It limits the size of every answer, follows no redirects and checks every checksum. `Catalogues.cs` decides which addresses a server may reach, and connects to exactly the address that it checked. Never let the server fetch an address that a person can choose in any other way.
 - Where a copied file came from is in the notes of its revision and in the note of its mark, so it syncs without a new schema.
 - `SignUp.cs` holds the accounts that people make themselves, and `Providers.cs` the other services. Both begin a `Pending` entry and end in `Accounts.Join`. The link from a mail has its token behind the `#`, so it never reaches a log, and only a click on the page uses it, because mail scanners open links.
+- With `SIGN_UP=approval`, `Accounts.Join` puts the sign-up into the table `waiting` and not into `users`. Signing in, sessions and rights only look at `users`, so nothing has to ask whether someone is approved. `Approve` moves the entry over. Keep it apart, and keep its data out of the log and the audit trail, because it has to be gone when someone is declined.
+- `Accounts.RemoveExpired` runs every hour in `Cleaner`. Anything new about people that runs out by time belongs there.
 - Never find an account by an email address that another service gives. Some services pass on addresses that nobody has checked.
 - An answer must not tell whether an email address has an account. Mails go through `MailQueue`, so that the time does not tell it either.
 - Use `Limits.Network` for anything that counts by address, and never read `X-Forwarded-For` yourself. The proxies in `TRUSTED_PROXY` have already been taken into account in `RemoteIpAddress`.
@@ -255,7 +258,7 @@ All paths start with `/api`. Except for `/info` and `/auth`, they need a sign-in
 | Request | Purpose |
 |:--------------------------------------------|:----------------------------------------------|
 | `GET /auth/options` | Ways to sign in and sign up |
-| `POST /auth/signup`, `/auth/join` | Asks for a mail, and makes the account |
+| `POST /auth/signup`, `/auth/join` | Asks for a mail, and makes the account. The answer has `waiting` if it needs approval. |
 | `POST /auth/forgot`, `/auth/reset` | The same for a new password |
 | `GET /auth/with/{service}` | Goes to Google, Microsoft or GitHub, and comes back at `/return` |
 | `GET /info` | Version, library ID, `mode` and who is signed in |
@@ -266,6 +269,7 @@ All paths start with `/api`. Except for `/info` and `/auth`, they need a sign-in
 | `GET /me/computers`, `DELETE /me/computers/{id}` | Your sign-ins |
 | `GET`, `POST /users` | List or add users, administrators only |
 | `PATCH`, `DELETE /users/{name}` | Change or remove a user, administrators only |
+| `GET /sign-ups`, `POST /sign-ups/{id}/approve`, `/sign-ups/{id}/decline` | People who wait for approval, administrators only |
 | `GET /recycled`, `POST /recycled/{id}/restore` | What this person can restore, and restoring it |
 | `GET /audit` | The audit trail, administrators only. Parameters: `before`, `limit` |
 | `GET /audit/{number}/files` | The device files of an entry, administrators only |

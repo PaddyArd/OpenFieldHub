@@ -9,13 +9,17 @@ public static class ServerModes
     public const string Workspace = "workspace";
     /// <summary>Everyone can look at the library, only administrators change it, and there are no projects.</summary>
     public const string Catalogue = "catalogue";
+    /// <summary>A catalogue that only people with an account can look at. Only a setting: the server and its clients treat it as a catalogue that is closed to visitors.</summary>
+    /// <remarks>A mode and not a setting of its own, because a server or a docker-compose.yml that does not know it must not open the catalogue instead.</remarks>
+    public const string PrivateCatalogue = "private-catalogue";
 
     /// <summary>Reads the setting. A typing mistake must not open a workspace or close a catalogue, so it is an error.</summary>
     public static string Read(string? setting) => setting?.Trim().ToLowerInvariant() switch
     {
         null or "" or Workspace => Workspace,
         Catalogue => Catalogue,
-        _ => throw new DeviceRepoException($"SERVER_MODE is \"{setting}\", but it has to be \"{Workspace}\" or \"{Catalogue}\"."),
+        PrivateCatalogue => PrivateCatalogue,
+        _ => throw new DeviceRepoException($"SERVER_MODE is \"{setting}\", but it has to be \"{Workspace}\", \"{Catalogue}\" or \"{PrivateCatalogue}\"."),
     };
 }
 
@@ -34,19 +38,24 @@ public sealed partial class Repository
 
     public string Mode { get; private set; } = ServerModes.Workspace;
     public bool IsCatalogue => Mode == ServerModes.Catalogue;
+    private bool _isPrivate;
+    /// <summary>Whether people can look at the library without signing in.</summary>
+    public bool IsOpenToAnyone => IsCatalogue ? !_isPrivate : AllowsVisitors;
 
     /// <summary>Sets the mode for this run. To be called before the first request.</summary>
     public void StartAs(string mode)
     {
-        Mode = ServerModes.Read(mode);
+        var setting = ServerModes.Read(mode);
+        _isPrivate = setting == ServerModes.PrivateCatalogue;
+        Mode = _isPrivate ? ServerModes.Catalogue : setting;
         Write((db, tx) =>
         {
             var before = Scalar(db, tx, "SELECT value FROM meta WHERE key = $k", ("$k", ModeKey)) as string ?? ServerModes.Workspace;
-            if (before == Mode) return;
-            Execute(db, tx, "INSERT INTO meta VALUES ($k, $v) ON CONFLICT (key) DO UPDATE SET value = $v", ("$k", ModeKey), ("$v", Mode));
+            if (before == setting) return;
+            Execute(db, tx, "INSERT INTO meta VALUES ($k, $v) ON CONFLICT (key) DO UPDATE SET value = $v", ("$k", ModeKey), ("$v", setting));
             // Nobody could restore these meanwhile, so they get their full time again.
             if (!IsCatalogue) Execute(db, tx, $"UPDATE recycled SET deleted_at = $at WHERE purged = 0 AND kind IN {ProjectKinds}", ("$at", Date(DateTimeOffset.UtcNow)));
-            Audit(db, tx, null, "changed a setting", null, null, $"The server is now a {Mode}");
+            Audit(db, tx, null, "changed a setting", null, null, "The server is now a " + (_isPrivate ? "catalogue for people with an account" : Mode));
         });
     }
 }

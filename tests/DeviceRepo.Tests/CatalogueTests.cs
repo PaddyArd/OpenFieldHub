@@ -90,6 +90,27 @@ public sealed class CatalogueTests : IDisposable
     }
 
     [Fact]
+    public async Task A_private_catalogue_is_only_for_people_with_an_account_and_opens_without_changing_them()
+    {
+        Restart(ServerModes.PrivateCatalogue);
+        var id = Library.Import([Samples.GsdFile()], new() { Author = "boss", Notes = "secret remark" })[0].DeviceId!;
+        var file = $"/api/revisions/{Library.GetDevice(id).Lines[0].CurrentId}/file";
+        foreach (var path in new[] { "/api/devices", "/api/devices/" + id, file, "/api/facets" }) Assert.Equal(HttpStatusCode.Unauthorized, (await (await Browser(null)).GetAsync(path)).StatusCode);
+        var info = await (await Browser(null)).GetFromJsonAsync<JsonElement>("/api/info");
+        Assert.Equal((ServerModes.Catalogue, false), (info.GetProperty("mode").GetString(), info.GetProperty("visitors").GetBoolean()));
+        // With an account someone can look and download, but not change anything, and sees no more than a visitor would.
+        var ann = await Browser("ann");
+        Assert.Equal(Samples.GsdFile().Data, await ann.GetByteArrayAsync(file));
+        Assert.DoesNotContain("secret remark", await ann.GetStringAsync("/api/devices/" + id));
+        Assert.Equal(HttpStatusCode.OK, (await ann.GetAsync("/api/submissions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ann.DeleteAsync("/api/devices/" + id)).StatusCode);
+
+        Restart(ServerModes.Catalogue);
+        Assert.Equal(Samples.GsdFile().Data, await (await Browser(null)).GetByteArrayAsync(file));
+        Assert.Equal(Samples.GsdFile().Data, await (await Browser("ann")).GetByteArrayAsync(file));
+    }
+
+    [Fact]
     public async Task Projects_wait_unseen_and_unharmed_until_the_server_is_a_workspace_again()
     {
         var device = Library.Import([Samples.GsdFile()], new())[0].DeviceId!;

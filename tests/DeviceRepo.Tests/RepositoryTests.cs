@@ -17,6 +17,12 @@ public sealed class RepositoryTests : IDisposable
     private ImportResult Add(InputFile file, ImportOptions? options = null) => Assert.Single(_repo.Import([file], options ?? new ImportOptions { Author = "pat" }));
 
     [Fact]
+    public void Cleaning_up_after_a_test_survives_a_file_that_is_gone()
+    {
+        TempFolder.MakeWritable(new FileInfo(_folder["library.db-wal"]));
+    }
+
+    [Fact]
     public void Languages_share_one_entry_and_do_not_replace_each_other()
     {
         var results = _repo.Import([Samples.GsdFile("EXWO0ABC.gsd"), Samples.GsdFile("EXWO0ABC.gse", extra: "; english"), Samples.GsdFile("EXWO0ABC.gsg", extra: "; deutsch")], new());

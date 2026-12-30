@@ -55,7 +55,9 @@ public sealed class CatalogueClient : IDisposable
 
     public async Task CheckAsync(CancellationToken ct = default)
     {
-        if ((await GetAsync<ServerInfo>("api/info", ct)).Mode != ServerModes.Catalogue) throw new DeviceRepoException($"{_catalogue.Name} is not a catalogue. If it is a workspace, connect the app to it instead.");
+        var info = await GetAsync<ServerInfo>("api/info", ct);
+        if (info.Mode != ServerModes.Catalogue) throw new DeviceRepoException($"{_catalogue.Name} is not a catalogue. If it is a workspace, connect the app to it instead.");
+        if (!info.Visitors) throw new DeviceRepoException($"{_catalogue.Name} is only open to people with an account, so nothing can be copied from it here. Sign in to it in a browser.");
     }
 
     public async Task<DevicePage> SearchAsync(string? text, int offset = 0, int limit = 50, CancellationToken ct = default)

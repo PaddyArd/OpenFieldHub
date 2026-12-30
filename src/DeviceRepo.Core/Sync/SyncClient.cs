@@ -8,7 +8,7 @@ using DeviceRepo.Core.Updates;
 namespace DeviceRepo.Core.Sync;
 
 public sealed record SignInResult(string Token, string UserName, bool IsAdmin);
-public sealed record ServerInfo(string Product, string Version, string LibraryId, string? UserName, bool IsAdmin, string? Run = null, bool KnowsLastRun = true, int Protocol = 1, int MinimumProtocol = 1, int? HttpsPort = null, bool Visitors = false, OwnSettings? Own = null, int OpenRequests = 0, string Mode = ServerModes.Workspace);
+public sealed record ServerInfo(string Product, string Version, string LibraryId, string? UserName, bool IsAdmin, string? Run = null, bool KnowsLastRun = true, int Protocol = 1, int MinimumProtocol = 1, int? HttpsPort = null, bool Visitors = false, OwnSettings? Own = null, int OpenRequests = 0, string Mode = ServerModes.Workspace, int WaitingSignUps = 0);
 /// <param name="PrivateVersions">How many versions of their private projects the person wants to keep.</param>
 /// <param name="MostPrivateVersions">The most that the server allows.</param>
 public sealed record OwnSettings(int PrivateVersions, int MostPrivateVersions);

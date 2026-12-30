@@ -34,7 +34,7 @@ Settings are in `.env`. Run `docker compose up -d` after a change.
 |:-----------------|:----------|:------------------------------------------------|
 | `ADMIN_USERNAME` | `admin` | Name of the first administrator. |
 | `ADMIN_PASSWORD` | none | Password of the first administrator. Only used while there are no users. Changing it later has no effect. |
-| `SERVER_MODE` | `workspace` | `workspace` or `catalogue`. See [Workspace or catalogue](#workspace-or-catalogue). |
+| `SERVER_MODE` | `workspace` | `workspace`, `catalogue` or `private-catalogue`. See [Workspace or catalogue](#workspace-or-catalogue). |
 | `PORT` | `18080` | Port for HTTP on the server computer. |
 | `HTTPS_PORT` | `18443` | Port for HTTPS on the server computer. |
 | `MAX_UPLOAD_MB` | `512` | Largest upload in one go. A single file can be 64 MB at most. |
@@ -47,7 +47,7 @@ Settings are in `.env`. Run `docker compose up -d` after a change.
 | `VISITOR_DOWNLOADS` | `10` | Catalogue only: zips and comparisons that one address can ask for in a minute. |
 | `VISITOR_EXPORT_DEVICES` | `500` | Catalogue only: most devices in one zip. |
 | `VISITOR_EXPORT_MB` | `500` | Catalogue only: most MB in one zip. |
-| `SIGN_UP` | `off` | `on` lets people make their own accounts. See [Let people sign up](#let-people-sign-up), also for the settings of mails and other services. |
+| `SIGN_UP` | `off` | `approval` lets people make their own accounts, which an administrator approves. `on` does the same without approval. See [Let people sign up](#let-people-sign-up), also for the settings of mails and other services. |
 | `COMPOSE_PROFILES` | none | `updater` turns on the helper for the Update button, `snapshots` the nightly snapshots, and `updater,snapshots` both. |
 | `BACKUPS_KEEP` | `3` | Number of backups from updates that are kept. |
 | `SNAPSHOT_FOLDER` | none | Folder on another disk for the [nightly snapshots](#nightly-snapshots). |
@@ -78,13 +78,15 @@ A server is one of two kinds. It is the same program, and `SERVER_MODE` in `.env
 
 A workspace is for a team that works together. A catalogue is for giving device files to many people. Someone who signs in to a catalogue without being an administrator sees the same as everyone else, and can also send files and rate them. To have both, run two servers, each with its own library.
 
-Everyone who can reach a catalogue can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page, under **Links** on the page of the device, is the safer way to offer a manual.
+**A private catalogue** is a catalogue that only people with an account can look at. Set `SERVER_MODE=private-catalogue`. Users search, view, compare, download, send files and rate them, and only administrators change the library. Without signing in, nobody sees any device file. To open it to everyone later, set `SERVER_MODE=catalogue` and run `docker compose up -d`. The accounts and what people sent stay as they are. Other servers and the apps cannot copy files from a private catalogue, because they do not sign in to one.
+
+Everyone who can reach a catalogue that is not private can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page, under **Links** on the page of the device, is the safer way to offer a manual.
 
 To change the kind of a server, make a [backup](#back-up-and-restore), set `SERVER_MODE` and run `docker compose up -d`. After an update with the Update button, fetch the new version of the repository first, because an older `docker-compose.yml` does not pass the setting on. The audit trail records the change.
 
 **When a workspace becomes a catalogue:**
 
-- Its device files, with pictures and manuals, are open to everyone who can reach the server, **at once and without a question**. Projects and notes are not.
+- Its device files, with pictures and manuals, are open to everyone who can reach the server, **at once and without a question**, unless it is a private catalogue. Projects and notes are not.
 - Nothing is deleted. Projects and their versions stay in the library, but nobody can open them, also not administrators. Deleted projects do not run out in the recycle bin.
 - Connected apps keep working offline with everything they have. A sync says that the server is a catalogue, and changes wait in the app.
 
@@ -270,12 +272,26 @@ After 10 wrong passwords for one name from one address, the server refuses that 
 
 ## Let people sign up
 
-People can make their own accounts, with an email address that they confirm or with their account at Google, Microsoft or GitHub. This is off until you set `SIGN_UP=on`.
+People can make their own accounts, with an email address that they confirm or with their account at Google, Microsoft or GitHub. This is off until you set `SIGN_UP`:
+
+| `SIGN_UP` | What happens |
+|:-----------------|:------------------------------------------------------|
+| `off` | Only administrators add users. |
+| `approval` | A new account waits until an administrator approves it. |
+| `on` | People can sign in as soon as they have made their account. |
 
 - In a **catalogue**, someone who signs up sees the same as a visitor. They can [send files and rate them](#files-that-people-send), but not change the library.
-- In a **workspace**, everyone who signs up can see all device files, notes and shared projects at once, and can change and delete device files. Only turn it on if everyone who can reach the server may do that.
+- In a **private catalogue** the same is true, but nobody sees anything without an account. Use `approval` here, or everyone who finds the page can let themselves in.
+- In a **workspace**, everyone who signs up can see all device files, notes and shared projects at once, and can change and delete device files. With `approval`, that starts when you approve them. Use `on` only if everyone who can reach the server may do that.
 
 Nobody who signs up is an administrator. New accounts are in the audit trail, and **Users** shows how each person signed up. **Block** also counts for the other services. The name of a removed user cannot be chosen again.
+
+**Approve people.** With `SIGN_UP=approval`, people also say who they are, in up to 200 characters. Administrators see a red dot beside **Users** and choose **Approve** or **Decline** there. Until then nobody can sign in with the account, and it is not in the list of users. What people say about themselves is not checked, so ask them in another way if you are not sure.
+
+- Someone who signed up by email gets a mail when they are approved. With another service, they sign in again to see whether they are.
+- Someone who is declined is not told, and can sign up again.
+- Up to 100 people can wait. After that, nobody can sign up until you have decided on some.
+- If you change `SIGN_UP` later, those who wait still need a decision.
 
 Set `PUBLIC_URL` to the address that people open, such as `https://files.example.com` or `https://files.example.com/repo`. It has to start with `https`. Then set up one or more of the ways below in `.env` and run `docker compose up -d`. If something is missing, the server does not start, and its log says what.
 
@@ -303,7 +319,17 @@ With these settings, people who signed up by email can also ask for a new passwo
 - The server asks these services only for the number of the account. It does not get a password, and does not keep a name or an email address.
 - Such an account has no password here, so it works on the web page but not in the apps. It is not connected with an account of the same person that already exists.
 
-**Against misuse**, one address can ask for 10 mails an hour, one mailbox gets up to 3 an hour, and the server sends up to 200. If you store email addresses of people, the rules for personal data count for you, such as saying what you keep them for. **Remove** also deletes the address.
+**Against misuse**, one address can ask for 10 mails an hour, one mailbox gets up to 3 an hour, and the server sends up to 200. **Personal data.** If you store email addresses of people, the rules for personal data count for you, such as saying what you keep them for. Set `PRIVACY_URL` to the address of your privacy notice, and the pages for signing up and signing in link to it. This is what the server keeps about people who sign up:
+
+| Who | What | How long |
+|:-----------------|:------------------------------|:------------------------------|
+| Asked for a mail, but did not finish | Email address | 24 hours |
+| Came from another service, but did not finish | Number of the account there | 30 minutes |
+| Waits for approval | User name, email address or number of the account at the other service, password as a hash, who they are, and when they signed up | Until you decide, at most 30 days |
+| Declined | Nothing. The audit trail says that someone was declined, without a name. | |
+| Approved | The same as while they waited, but not who they are | Until you remove the user. The user name stays in the audit trail and on what the person did. |
+
+What has run out is deleted within about an hour. Only administrators see who waits. The log also has the network address of everyone who signs up, without their name if they have to wait. [Nightly snapshots](#nightly-snapshots) leave out everyone who has not finished or still waits, so after a restore with `--with-users` they have to sign up again. The backups of the Update button are whole copies and still hold them until they are replaced.
 
 ## Versions of projects
 

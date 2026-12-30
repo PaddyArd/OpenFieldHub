@@ -112,12 +112,12 @@ internal static class ManagementEndpoints
         app.MapGet("/api/audit", (long? before, int? limit, Repository repo) => repo.GetAudit(before, limit ?? 100)).ForAdministrators();
         app.MapGet("/api/audit/{number}/files", (long number, Repository repo) => repo.GetAddedFiles(number)).ForAdministrators();
 
-        app.MapGet("/api/settings", (Repository repo) => new { visitors = repo.IsCatalogue || repo.AllowsVisitors, recycleDays = repo.RecycleDays, publicVersions = repo.PublicVersions, mostPrivateVersions = repo.MostPrivateVersions }).ForAdministrators();
+        app.MapGet("/api/settings", (Repository repo) => new { visitors = repo.IsOpenToAnyone, recycleDays = repo.RecycleDays, publicVersions = repo.PublicVersions, mostPrivateVersions = repo.MostPrivateVersions }).ForAdministrators();
         app.MapPatch("/api/settings", (ServerSettings body, HttpContext http, Repository repo) =>
         {
             var user = http.User().UserName;
             if (repo.IsCatalogue && (body.Visitors, body.PublicVersions, body.MostPrivateVersions) is not (null, null, null))
-                throw new DeviceRepoException("A catalogue is always open to visitors and has no projects, so these settings are only for a workspace.");
+                throw new DeviceRepoException("A catalogue has no projects, and SERVER_MODE says who can look at it, so these settings are only for a workspace.");
             if (body.RecycleDays is { } days && days != repo.RecycleDays)
             {
                 repo.RecycleDays = days;

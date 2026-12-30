@@ -184,6 +184,17 @@ public sealed partial class Snapshots(SnapshotOptions options, string version, A
         // Whoever was signed out since then must not be signed in again by a restore.
         using var accounts = Open(Path.Combine(to, Accounts));
         Run(accounts, "PRAGMA secure_delete = ON; DELETE FROM sessions");
+        // Snapshots are kept for long, and those who are declined or never finish signing up must not stay in them. An older database does not have these tables yet.
+        foreach (var table in new[] { "pending", "waiting" })
+            if (HasTable(accounts, table)) Run(accounts, $"PRAGMA secure_delete = ON; DELETE FROM {table}");
+    }
+
+    private static bool HasTable(SqliteConnection db, string name)
+    {
+        using var c = db.CreateCommand();
+        c.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $n";
+        c.Parameters.AddWithValue("$n", name);
+        return c.ExecuteScalar() is not null;
     }
 
     /// <summary>Adds what is not in the folder yet. Returns what the server does not have, or only has damaged.</summary>
