@@ -26,7 +26,7 @@ body:
     attributes:
       label: Version
       description: The app shows it under Settings. The web page shows it to administrators under Updates.
-      placeholder: 3.0.0
+      placeholder: 3.1.0
     validations:
       required: true
   - type: dropdown
