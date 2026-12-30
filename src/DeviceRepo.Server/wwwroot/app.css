@@ -157,6 +157,8 @@ td.tight, th.tight { width: 1px; white-space: nowrap; }
 .tag.bad { background: var(--bad-tint); color: var(--bad); border-color: transparent; }
 .tag.trust { display: inline-flex; align-items: center; gap: .6rem; border-radius: 1.2rem; font-weight: 600; line-height: 2.2rem; padding: 0 .9rem 0 .7rem; background: var(--none-tint); color: var(--none); border-color: transparent; }
 .tag.trust svg.i { width: 1.5rem; height: 1.5rem; }
+/* Below each other, so that a device with several sources does not take width from the names. */
+.tags { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
 .tag.trust-verified { background: var(--ok-tint); color: var(--ok); } .tag.trust-signed { background: var(--signed-tint); color: var(--signed); } .tag.trust-vendor { background: none; border-color: var(--line2); color: var(--text); }
 .tag.trust-draft { background: var(--warn-tint); color: var(--warn); } .tag.trust-broken { background: var(--bad-tint); color: var(--bad); }
 /* What a file fits is another matter than where it comes from, so it is square and has brackets. */
@@ -296,6 +298,7 @@ tr.files ul { margin: 0; padding: 0 0 0 2rem; list-style: none; display: grid; g
   table.cardy thead { display: none; }
   table.cardy tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: 1.2rem 1.6rem; border-bottom: 1px solid var(--line); }
   table.cardy td { border: 0; padding: 0; width: auto; min-width: 0; } table.cardy td:empty, table.cardy td:has(.thumb) { display: none; }
+  table.cardy .tags { flex-flow: row wrap; gap: .4rem .6rem; }
   table.cardy td.name { flex: 1 1 60%; } table.cardy td.next { flex-basis: auto; } table.cardy td.line { flex: 1 1 100%; overflow-wrap: anywhere; }
   .diff table, .diff tbody { display: block; } .diff colgroup { display: none; }
   .diff tr { display: grid; grid-template-columns: 4rem minmax(0, 1fr); } .diff td.skip { grid-column: 1 / -1; } .diff td.r.no { border-left: 0; }
