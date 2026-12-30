@@ -52,5 +52,5 @@ internal sealed class RecycleView : UserControl, IRefreshable
         return row;
     }
 
-    private static string Kind(string kind) => kind switch { RecycleKinds.Device => "Device", RecycleKinds.Revision => "Revision", RecycleKinds.Picture => "Picture", RecycleKinds.Project => "Project", RecycleKinds.Version => "Project version", _ => "Manual or document" };
+    private static string Kind(string kind) => kind switch { RecycleKinds.Device => "Device", RecycleKinds.Revision => "Revision", RecycleKinds.Picture => "Picture", RecycleKinds.Project => "Project", RecycleKinds.Version => "Project version", _ => "Document or link" };
 }

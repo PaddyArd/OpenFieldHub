@@ -100,6 +100,9 @@ public sealed class ViewTests : IDisposable
         grid.SelectedIndex = 2;
         await See("browse-detail");
         window.ShowDevice(gsd); await See("device");
+        // Links have their own section, apart from the files.
+        List<string?> Section(string title) => [.. window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("panel")).Single(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == title)).GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)];
+        Assert.Contains("Vendor page", Section("Links")); Assert.DoesNotContain("Vendor page", Section("Manuals and documents")); Assert.Contains("notes.md", Section("Manuals and documents"));
         window.GetVisualDescendants().OfType<Button>().Single(b => (b.Content as Panel)?.Children.OfType<TextBlock>().Any(t => t.Text == "Edit notes") == true).BringIntoView(); await See("device-notes");
         string? saved = null;
         _ = Dialogs.EditNotes(window, written, text => saved = text); await Settle();

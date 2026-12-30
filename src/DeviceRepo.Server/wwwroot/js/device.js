@@ -13,6 +13,8 @@ export async function device(params, id) {
   const detail = await get('/devices/' + id);
   const { device: d, lines, pictures, documents, notes, trust, ratings } = detail;
   const { edits, projects } = state;
+  // A link is a document with an address in place of a file.
+  const links = documents.filter(a => a.url), stored = documents.filter(a => !a.url);
   const zone = (el, take) => edits ? dropZone(el, take) : el;
   if (params.has('view')) return fileView(d, lines, params);
   const formats = (await get('/facets')).formats;
@@ -54,7 +56,8 @@ export async function device(params, id) {
     a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.caption ?? a.url) : h('a', { href: '#/read/' + a.id }, a.caption ?? a.fileName),
     h('div', { class: 'small muted' }, a.url ? 'Link to ' + new URL(a.url).host : [a.caption && a.fileName, size(a.size)].filter(Boolean).join(' · '))),
     a.sha256 && h('a', { class: 'button icon plain', href: `api/attachments/${a.id}/file`, title: 'Download ' + a.fileName, 'aria-label': 'Download ' + a.fileName }, icon('download')),
-    edits && iconButton('Remove ' + (a.caption ?? a.fileName), 'close', async () => { if (await confirm('Remove this document?', `${a.caption ?? a.fileName} will leave this device, here and on every synced computer. You can restore it from the recycle bin.`, 'Remove')) { await api('DELETE', '/attachments/' + a.id); refresh(); } }));
+    edits && iconButton('Remove ' + (a.caption ?? a.url ?? a.fileName), 'close', async () => { if (await confirm(a.url ? 'Remove this link?' : 'Remove this document?', `${a.caption ?? a.url ?? a.fileName} will leave this device, here and on every synced computer. You can restore it from the recycle bin.`, 'Remove')) { await api('DELETE', '/attachments/' + a.id); refresh(); } }));
+  const addLink = async () => { if (await dialog({ title: 'Add a link', action: 'Add', body: [field('Web address', 'url', '', { type: 'url', placeholder: 'https://', required: true }), field('Title, for example "Vendor page" or "User manual, English"', 'caption')], submit: v => api('POST', `/devices/${id}/documents/link`, v) })) refresh(); };
   const current = lines[0]?.revisions.find(r => r.id === lines[0].currentId);
   const props = Object.entries(current?.properties ?? {});
 
@@ -70,8 +73,10 @@ export async function device(params, id) {
         zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Pictures'), edits && [pictureInput, iconButton('Add a picture', 'image', () => pictureInput.click()), iconButton('Link a picture on the web', 'link', async () => { if (await dialog({ title: 'Link a picture', action: 'Link', body: [field('Web address', 'url', '', { type: 'url', placeholder: 'https://', required: true }), field('Caption', 'caption')], submit: v => api('POST', `/devices/${id}/pictures/link`, v) })) refresh(); })]),
           h('div', { class: 'pad' }, h('div', { class: 'pics' }, pictures.map(p => h('div', { class: 'pic', title: p.caption ?? p.fileName }, h('a', { href: p.sha256 ? 'api/blobs/' + p.sha256 : p.url, target: '_blank', rel: 'noopener' }, h('img', { src: p.sha256 ? 'api/blobs/' + p.sha256 : p.url, alt: p.caption ?? p.fileName, referrerPolicy: 'no-referrer' })), edits && iconButton('Remove this picture', 'close', async () => { await api('DELETE', '/attachments/' + p.id); toast('The picture is in the recycle bin.'); refresh(); }, '')))),
             !pictures.length && h('p', { class: 'muted small' }, edits ? 'Drop a picture here.' : 'There are no pictures.', current?.imageNames.length > 0 && ` The file refers to ${current.imageNames.join(', ')}.`))), list => addPicture(list).catch(e => toast(e.message, true))),
-        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Manuals and documents'), edits && [documentInput, iconButton('Add a document', 'add', () => documentInput.click()), iconButton('Link a document on the web', 'link', async () => { if (await dialog({ title: 'Link a document', action: 'Link', body: [field('Web address', 'url', '', { type: 'url', placeholder: 'https://', required: true }), field('Title, for example "User manual, English"', 'caption')], submit: v => api('POST', `/devices/${id}/documents/link`, v) })) refresh(); })]),
-          documents.length ? h('div', null, documents.map(documentRow)) : h('p', { class: 'muted small pad' }, edits ? 'Drop a manual or another supporting file here.' : 'There are no manuals.')), list => addDocuments(list).catch(e => toast(e.message, true))),
+        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Manuals and documents'), edits && [documentInput, iconButton('Add a document', 'add', () => documentInput.click())]),
+          stored.length ? h('div', null, stored.map(documentRow)) : h('p', { class: 'muted small pad' }, edits ? 'Drop a manual or another supporting file here.' : 'There are no manuals.')), list => addDocuments(list).catch(e => toast(e.message, true))),
+        h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Links'), edits && iconButton('Add a link', 'add', addLink)),
+          links.length ? h('div', null, links.map(documentRow)) : h('p', { class: 'muted small pad' }, edits ? 'Add the vendor\'s page, a manual on the web or a download.' : 'There are no links.')),
         props.length > 0 && h('section', { class: 'panel' }, h('header', null, h('h2', null, 'From the file')), h('div', { class: 'pad' }, h('dl', { class: 'props' }, props.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])))))));
 }
 

@@ -93,7 +93,7 @@ accounts.db      Server only: users and sign-ins
 |:----------------|:----------------------------------------------------------------|
 | `devices` | A device with vendor, model, ident number and notes. |
 | `revisions` | One stored file. Never changed later, only added or marked deleted. |
-| `pictures` | An attachment of a device: a picture or a document, by `kind`, as a file or a link. The class is `Attachment`. |
+| `pictures` | An attachment of a device: a picture or a document, by `kind`, as a file or a link. The class is `Attachment`. **Links** on the page of a device shows the documents that have a `url`. They stay documents, so that older apps sync them. |
 | `marks` | What is said about one exact file of a device: its source, bus revision, firmware, or the result of the signature check. |
 | `projects` | A project with its owner and access. |
 | `project_items` | A file in a project, held by checksum, with the firmware that is installed in the device. |
