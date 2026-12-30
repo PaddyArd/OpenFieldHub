@@ -13,6 +13,8 @@ const states = {
 export const trustLabel = code => states[code]?.[0] ?? code;
 /** Never by colour alone: an icon and the name are always there. */
 export const trustBadge = code => { const [label, kind, tip] = states[code] ?? [code, '', '']; return h('span', { class: `tag trust trust-${code} ${kind}`, title: tip }, icon(code in states ? code : 'unverified'), label); };
+/** One tag for each source among the current files of a device. */
+export const trustBadges = codes => h('div', { class: 'tags' }, (codes?.length ? codes : ['unverified']).map(trustBadge));
 
 const fits = (label, c) => (c.stated || c.typed) && h('span', { class: 'tag fits', title: [c.stated && 'Read from the file: ' + c.stated, c.typed && `Typed in${c.typedBy ? ' by ' + c.typedBy : ''}: ${c.typed}`].filter(Boolean).join('\n') },
   icon('fits'), h('span', null, label + ' ', h('span', { class: 'mono' }, [c.stated, c.typed && c.typed + ' (typed in)'].filter(Boolean).join('; '))));

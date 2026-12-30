@@ -58,7 +58,7 @@ internal sealed class BrowseView : UserControl, IRefreshable
         _grid.Columns.Add(Column("Format", 104, d => { var t = Pill(d.Format); t.Margin = new Thickness(8, 0); return t; }, d => d.Format));
         _grid.Columns.Add(Column("Device type", 112, d => Cell(d.Category), d => d.Category));
         _grid.Columns.Add(Column("Network", 122, d => Cell(d.Network), d => d.Network));
-        _grid.Columns.Add(Column("Source", 158, d => { var t = TrustTag(d.Trust.FirstOrDefault() ?? TrustStates.Unverified); t.Margin = new Thickness(8, 0); return t; }, d => (d.Trust.Count == 0 ? 0 : TrustStates.Rank(d.Trust[0])).ToString()));
+        _grid.Columns.Add(Column("Source", 158, d => { var t = TrustTags(d.Trust); t.Margin = new Thickness(8, 4); return t; }, d => (d.Trust.Count == 0 ? 0 : TrustStates.Rank(d.Trust[0])).ToString()));
         _grid.Columns.Add(Column("Changed", 100, d => Cell(d.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd"), "muted small"), d => d.UpdatedAt.ToString("O")));
         _grid.Columns.Add(Column("State", 150, d => { var r = Row(4, d.Conflict ? Tag("Conflict", "bad") : null, d.Modified ? Tag("Edited") : null, d.Unsynced && _main.State.Settings.Server is not null ? Tag("Not sent") : null, d.Offline && _main.State.ChoosesOffline ? Kept() : null); r.Margin = new Thickness(6, 0); return r; }));
         _grid.SelectionChanged += (_, _) => { if (_grid.SelectedItem is DeviceSummary d && d.Id != _selected) { _selected = d.Id; DrawDetail(); } };
