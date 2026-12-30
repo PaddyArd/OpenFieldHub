@@ -26,7 +26,7 @@ public sealed class UpdateServerTests : IAsyncLifetime
     private WebApplicationFactory<Program>? _server;
     private readonly Dictionary<string, List<(string Kind, byte[] Data)>> _releases = [];
     private string _token = "secret-token";
-    private bool _damaged;
+    private bool _damaged, _public;
     private ReleaseKey _key = ReleaseKey.None;
     private Func<byte[], byte[]>? _sign;
 
@@ -35,7 +35,7 @@ public sealed class UpdateServerTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0"); builder.Logging.ClearProviders();
         _gitHub = builder.Build();
-        _gitHub.Use(async (http, next) => { if (http.Request.Headers.Authorization == "Bearer " + _token) await next(); else http.Response.StatusCode = 401; });
+        _gitHub.Use(async (http, next) => { if (http.Request.Headers.Authorization == "Bearer " + _token || _public && http.Request.Headers.Authorization.Count == 0) await next(); else http.Response.StatusCode = 401; });
         _gitHub.MapGet("/repos/me/repo/releases/latest", (HttpContext http) => Release(http, _releases.Keys.LastOrDefault()));
         _gitHub.MapGet("/repos/me/repo/releases/tags/v{version}", (string version, HttpContext http) => Release(http, version));
         _gitHub.MapGet("/asset/{version}/{name}", (string version, string name) => Results.Bytes(name == "release.json.sig" ? _sign!(JsonSerializer.SerializeToUtf8Bytes(Manifest(version), JsonSerializerOptions.Web)) : name == "release.json" ? JsonSerializer.SerializeToUtf8Bytes(Manifest(version), JsonSerializerOptions.Web)
@@ -60,7 +60,7 @@ public sealed class UpdateServerTests : IAsyncLifetime
         _server = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             foreach (var (key, value) in new[] { ("DATA_DIR", _folder["server"]), ("DOWNLOADS_DIR", _folder["downloads"]), ("BACKUPS_DIR", _folder["backups"]), ("ADMIN_USERNAME", "boss"), ("ADMIN_PASSWORD", Password),
-                ("UPDATE_API", _gitHub.Urls.First()), ("UPDATE_REPOSITORY", "me/repo"), ("UPDATE_TOKEN", token ? _token : "") }.Concat(more)) b.UseSetting(key, value);
+                ("UPDATE_API", _gitHub.Urls.First()), ("UPDATE_REPOSITORY", "me/repo"), ("UPDATE_CHECK", token ? "on" : "off"), ("UPDATE_TOKEN", token ? _token : "") }.Concat(more)) b.UseSetting(key, value);
             b.ConfigureServices(s => s.AddSingleton(_key));
         });
         _server.Services.GetRequiredService<DeviceRepo.Server.Accounts>().Add("ann", Password, false);
@@ -229,13 +229,40 @@ public sealed class UpdateServerTests : IAsyncLifetime
         Assert.Empty(Directory.EnumerateFiles(_folder.Path, "*.part"));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("a-token-that-has-expired")]
+    public async Task A_public_repository_needs_no_token(string token)
+    {
+        _public = true;
+        _releases[Own] = [("server", Some(10)), ("windows-setup", Some(300_000))];
+        Start(more: ("UPDATE_TOKEN", token));
+        using var boss = await Browser("boss");
+        var now = await Until(boss, u => u.GetProperty("apps").GetInt32() == 1);
+        Assert.True(now.GetProperty("looks").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, now.GetProperty("problem").ValueKind);
+    }
+
+    /// <summary>The containers of 2.x have the old address in their settings, and the Update button keeps those.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("PaddyArd/GSDRepo")]
+    [InlineData("paddyard/gsdrepo")]
+    public async Task The_address_from_before_3_0_leads_to_the_new_repository(string setting)
+    {
+        _releases["8.1.0"] = [("server", Some(10))];
+        _gitHub.MapGet("/repos/PaddyArd/OpenFieldHub/releases/latest", (HttpContext http) => Release(http, "8.1.0"));
+        using var releases = new DeviceRepo.Server.Releases(Settings(setting), ReleaseKey.None);
+        Assert.Equal("8.1.0", (await releases.GetAsync(null, default))?.Manifest.Version);
+    }
+
     [Fact]
-    public async Task Without_a_token_nothing_is_looked_for()
+    public async Task Nothing_is_looked_for_when_it_is_turned_off()
     {
         Start(token: false);
         using var boss = await Browser("boss");
         var now = await boss.GetFromJsonAsync<JsonElement>("/api/updates");
-        Assert.False(now.GetProperty("hasToken").GetBoolean());
+        Assert.False(now.GetProperty("looks").GetBoolean());
         Assert.Equal(HttpStatusCode.BadRequest, (await boss.PostAsync("/api/updates/check", null)).StatusCode);
         Assert.Empty((await boss.GetFromJsonAsync<AppList>("/api/apps"))!.Files);
     }

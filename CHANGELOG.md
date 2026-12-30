@@ -12,6 +12,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - On Debian and Ubuntu the packages are now called `openfieldhub` and `openfieldhub-readers`. They replace the old ones, and the old command goes on working. If you use the readers, install both packages in the same step.
 - Update the server before the apps. An app of this version does not sync with an older server. Apps of version 2.3 to 2.5 keep syncing with the new server, but do not show where files come from.
 - Nothing is taken for granted about the files that you already have: they start as **Unverified**, and edited ones as **Community Draft**. The first start checks the signatures of GSDX and FDI packages that are in the library.
+- **The server now looks for new versions without a GitHub token**, and downloads the apps from GitHub to offer them. If it should not connect to GitHub, set `UPDATE_CHECK=off` in `.env`. The token of version 2.5 and before is no longer needed: remove `UPDATE_TOKEN` from `.env` and delete the token on GitHub.
 
 ### Added
 
@@ -40,6 +41,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - New installs of the app keep the library in a folder called `OpenFieldHub`. An existing folder stays in use under its old name.
 - The server sends files from the disk instead of reading them into memory first, so that many large downloads at once do not use up its memory.
 - The tag **Vendor file** is gone, because nobody had checked that. An older release of a file is now marked **Older release**.
+- New versions come from the public repository `PaddyArd/OpenFieldHub`. Servers that still have the old address in their settings find it as well.
 
 ### Fixed
 

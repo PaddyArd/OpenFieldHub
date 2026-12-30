@@ -40,7 +40,7 @@ public sealed class SyncTests : IAsyncLifetime
     private void Start(int port, params (string Key, string Value)[] more)
     {
         var start = ServerProgram();
-        foreach (var (key, value) in new[] { ("DATA_DIR", Path.Combine(_folder.Path, "server")), ("ADMIN_USERNAME", "admin"), ("ADMIN_PASSWORD", "a long password"), ("URLS", $"http://127.0.0.1:{port};{_secure}") }.Concat(more)) start.Environment[key] = value;
+        foreach (var (key, value) in new[] { ("UPDATE_CHECK", "off"), ("DATA_DIR", Path.Combine(_folder.Path, "server")), ("ADMIN_USERNAME", "admin"), ("ADMIN_PASSWORD", "a long password"), ("URLS", $"http://127.0.0.1:{port};{_secure}") }.Concat(more)) start.Environment[key] = value;
         _server = Process.Start(start)!;
     }
 

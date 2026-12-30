@@ -46,7 +46,7 @@ The server also answers over plain HTTP until you turn that off, so keep it on a
 
 3. Open **Settings** and enter the same address as for the web page, with your user name and password.
 
-If the server has a GitHub token, it offers these files itself under **Get the app**. Update the server before the apps. The app also works on its own, without a server.
+A server with access to GitHub offers these files itself under **Get the app**. Update the server before the apps. The app also works on its own, without a server.
 
 ## Documentation
 
