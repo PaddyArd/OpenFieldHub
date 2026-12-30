@@ -151,6 +151,13 @@ public sealed class AccessTests : IDisposable
         u- POST /api/sync/push
         us POST /api/trust
         u- PUT /api/blobs/{sha}
+        -u DELETE /api/submissions/{id}
+        -u GET /api/submissions
+        -u POST /api/submissions
+        -u PUT /api/revisions/{id}/rating
+        -s GET /api/submissions/{id}/file
+        -s POST /api/submissions/{id}/approve
+        -s POST /api/submissions/{id}/decline
         s- DELETE /api/projects/{id}/versions/{version}
         ss DELETE /api/signers/{fingerprint}
         ss DELETE /api/users/{name}

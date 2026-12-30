@@ -127,6 +127,8 @@ public sealed record DeviceDetail(Device Device, List<RevisionLine> Lines, List<
 {
     /// <summary>Where each file comes from and what it fits, by the ID of its revision.</summary>
     public Dictionary<string, FileTrust> Trust { get; init; } = [];
+    /// <summary>What people think of the files, by the ID of the revision. Only a catalogue has ratings.</summary>
+    public Dictionary<string, FileRating> Ratings { get; init; } = [];
 }
 
 public enum ImportStatus { Added, NewRevision, NewVariant, Duplicate, Picture, Document, Skipped, Failed }
