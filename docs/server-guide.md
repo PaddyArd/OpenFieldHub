@@ -42,6 +42,7 @@ Settings are in `.env`. Run `docker compose up -d` after a change.
 | `MEMORY_LIMIT` | `2g` | Most memory that the server may use. |
 | `UPDATE_CHECK` | `on` | `off` stops the server from looking for new versions on GitHub and offering the apps. See [Update](#update). |
 | `TRUSTED_PROXY` | none | Addresses or networks of the reverse proxies in front of the server, separated by commas. See [Open a catalogue to the internet](#open-a-catalogue-to-the-internet). |
+| `CATALOGUE_NETWORKS` | none | Workspace only: addresses or networks of catalogues in your own network, separated by commas. See [Copy from a catalogue](#copy-from-a-catalogue). |
 | `VISITOR_REQUESTS` | `300` | Catalogue only: requests that one address can make in a minute. |
 | `VISITOR_DOWNLOADS` | `10` | Catalogue only: zips and comparisons that one address can ask for in a minute. |
 | `VISITOR_EXPORT_DEVICES` | `500` | Catalogue only: most devices in one zip. |
@@ -71,6 +72,7 @@ A server is one of two kinds. It is the same program, and `SERVER_MODE` in `.env
 | Say where a file comes from and what it fits | Users. Internal Verified only administrators | Administrators |
 | [Send files and suggestions, and rate files](#files-that-people-send) | Nobody | Users |
 | Notes, and who added or changed something | Users | Administrators |
+| [Copy files from other catalogues](#copy-from-a-catalogue) | Users | Nobody |
 | Projects, the PROFIBUS link builder and the apps | Users | Nobody |
 | Users, settings, audit trail and updates | Administrators | Administrators |
 
@@ -87,6 +89,24 @@ To change the kind of a server, make a [backup](#back-up-and-restore), set `SERV
 - Connected apps keep working offline with everything they have. A sync says that the server is a catalogue, and changes wait in the app.
 
 **When it becomes a workspace again**, all projects are back, and the apps send what has waited. Projects in the recycle bin have their full time again. Looking without signing in is on or off as it was before.
+
+## Copy from a catalogue
+
+People in a workspace can search catalogues on other servers and copy device files from them. An administrator chooses which ones:
+
+1. Open **Catalogues** and choose **Add a catalogue**.
+2. Enter its address, such as `https://example.com/repo`. It has to start with `https://` and have a certificate that is trusted.
+
+Everyone who can sign in can then search it and copy the current files of a device, with or without its pictures and manuals. Neither server needs an account at the other. The catalogue sees the address of your server and what is searched for, but nothing from your library.
+
+- The server checks each file as if someone had added it by hand, with its checksum and its signature.
+- The notes of the file say where it was copied from, when, what its source was there, and its checksum.
+- **Vendor, Unsigned** and **Community Draft** are taken over. A file that is **Internal Verified** in the catalogue is Unverified here, with a note, because your own administrators have not checked it.
+- A copy does not follow later changes in the catalogue. Copy again to get a newer file. It becomes a new revision.
+
+**The server only connects to addresses on the internet**, so that nobody can use it to reach other machines in your network. For a catalogue in your own network, set `CATALOGUE_NETWORKS` to its address, such as `192.168.1.20`.
+
+The server connects directly and does not use an HTTP proxy for this.
 
 ## Open a catalogue to the internet
 

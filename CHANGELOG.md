@@ -6,6 +6,12 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Added
+
+- **Catalogues as a source.** A workspace and the app can search a catalogue on another server and copy device files from it, with pictures and manuals. The new entry **Catalogues** in the menu does this. In a workspace, an administrator chooses the catalogues.
+- A copied file keeps a note of its address and checksum. A file that is Internal Verified in the catalogue is Unverified after it was copied, with a note.
+- `CATALOGUE_NETWORKS` allows a workspace to reach a catalogue in your own network. Without it, the server only connects to addresses on the internet. After an update with the Update button, fetch the new `docker-compose.yml` before you use it.
+
 ## 3.0.0, 30 December 2026
 
 ### Before you update

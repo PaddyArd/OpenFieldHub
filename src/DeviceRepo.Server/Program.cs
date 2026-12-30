@@ -27,6 +27,7 @@ builder.Services.AddSingleton<Limits>();
 builder.Services.AddSingleton<SignUpSettings>();
 builder.Services.AddSingleton<SignUpLimits>();
 builder.Services.AddSingleton<SubmissionLimits>();
+builder.Services.AddSingleton<Catalogues>();
 builder.Services.AddSingleton<IMailer, SmtpMailer>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddHostedService(s => s.GetRequiredService<MailQueue>());
@@ -76,7 +77,7 @@ var log = app.Logger;
 var accounts = app.Services.GetRequiredService<Accounts>();
 // Opens the library now, so that a damaged one stops the start and not the first visitor.
 var library = app.Services.GetRequiredService<Repository>();
-try { library.StartAs(ServerModes.Read(builder.Configuration["SERVER_MODE"])); app.Services.GetRequiredService<SignUpSettings>(); }
+try { library.StartAs(ServerModes.Read(builder.Configuration["SERVER_MODE"])); app.Services.GetRequiredService<SignUpSettings>(); app.Services.GetRequiredService<Catalogues>(); }
 catch (DeviceRepoException ex) { log.LogCritical("{Reason}", ex.Message); return 1; }
 
 if (!accounts.Any)
@@ -101,6 +102,7 @@ app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Re
 app.MapApi();
 app.MapSignUp();
 app.MapSubmissions();
+app.MapCatalogues();
 app.MapSync();
 app.MapHttps();
 app.MapUpdates();

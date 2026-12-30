@@ -9,6 +9,7 @@ import { upload, linkBuilder, users, account } from './tools.js';
 import { apps, updates } from './updates.js';
 import { requests } from './versions.js';
 import { submissions } from './submissions.js';
+import { catalogues } from './catalogues.js';
 import { recycled, audit } from './recycle.js';
 import { snapshots, needsCare } from './snapshots.js';
 
@@ -22,13 +23,13 @@ export const state = {
 };
 const visitor = { userName: null, isAdmin: false, visitor: true };
 const forVisitors = ['browse', 'device', 'compare', 'read'];
-const notInCatalogue = ['projects', 'project', 'link', 'apps', 'requests'], onlyInCatalogue = ['submissions'];
+const notInCatalogue = ['projects', 'project', 'link', 'apps', 'requests', 'catalogues'], onlyInCatalogue = ['submissions'];
 /** The https address of this page if it was opened over http and the server has one. */
 export const secure = () => location.protocol === 'http:' && state.httpsPort ? `https://${location.hostname}:${state.httpsPort}` : null;
 /** Where this server is, for the apps. A proxy can have it under a path. */
 export const address = () => secure() ?? new URL('.', location.href).href.replace(/\/$/, '');
 const root = document.getElementById('app');
-const views = { browse, device, compare, projects, project, read, upload, link: linkBuilder, users, connection, account, apps, updates, recycled, audit, requests, submissions, snapshots };
+const views = { browse, device, compare, projects, project, read, upload, link: linkBuilder, users, connection, account, apps, updates, recycled, audit, requests, submissions, catalogues, snapshots };
 
 /** An entry of the menu. `first` ones stay in view on a phone, the others open with More. */
 const go = (to, label, i, first) => h('a', { href: '#/' + to, 'data-view': to, title: label, class: first ? 'first' : '' }, icon(i), h('span', { class: 'label' }, label));
@@ -49,7 +50,7 @@ function frame() {
   menu = h('nav', { class: 'side', 'aria-label': 'Main' },
     h('div', { class: 'brand' }, themed('logo', '', 'OpenFieldHub'), themed('mark', 'mark', 'OpenFieldHub')),
     state.user.visitor ? [go('browse', 'Library', 'browse', true), go('compare', 'Compare', 'compare', true), h('div', { class: 'grow' }), h('button', { class: 'first', title: 'Sign in', onclick: () => signIn() }, icon('account'), h('span', { class: 'label' }, 'Sign in'))]
-      : [go('browse', 'Library', 'browse', true), state.projects && go('projects', 'Projects', 'project', true), go('compare', 'Compare', 'compare', true), state.edits && go('upload', 'Add files', 'add', true), state.mode === 'catalogue' && !state.user.isAdmin && go('submissions', 'Submit files', 'request', true), state.projects && go('link', 'PROFIBUS link', 'link'), state.edits && go('recycled', 'Recycle bin', 'trash'),
+      : [go('browse', 'Library', 'browse', true), state.projects && go('projects', 'Projects', 'project', true), go('compare', 'Compare', 'compare', true), state.edits && go('upload', 'Add files', 'add', true), state.mode === 'catalogue' && !state.user.isAdmin && go('submissions', 'Submit files', 'request', true), state.projects && go('catalogues', 'Catalogues', 'catalogue'), state.projects && go('link', 'PROFIBUS link', 'link'), state.edits && go('recycled', 'Recycle bin', 'trash'),
         h('div', { class: 'grow' }), state.projects && go('apps', 'Get the app', 'download'), state.user.isAdmin && [asked = state.projects ? go('requests', 'Requests', 'request') : go('submissions', 'Submissions', 'request'), go('users', 'Users', 'users'), go('audit', 'Audit trail', 'document'), go('connection', 'Connection', 'lock'), copies = go('snapshots', 'Backups', 'copy'), news = go('updates', 'Updates', 'update')], go('account', state.user.userName, 'account')], theme, collapse, more);
   fill(root, add2(box, h('div', { class: 'top' }, themed('logo', '', 'OpenFieldHub')), menu, main));
   if (state.user.isAdmin) lookForRequests();

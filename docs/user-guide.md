@@ -141,6 +141,18 @@ Vendor, model, ident number, network and more are read from each file. The resul
 
 These file types are recognised: PROFIBUS GSD in all languages, PROFINET GSDML and GSDX, EtherNet/IP and CANopen EDS, CANopen and POWERLINK XDD, EtherCAT ESI, IO-Link IODD, CC-Link CSP+, HART and PROFIBUS PA EDD, compiled DD, FDI packages and DTM. Some of them, such as compiled DD and DTM, cannot be read. They are stored, and you enter the details yourself.
 
+## Copy from a catalogue
+
+A catalogue is a server that shares device files with everyone. The app can search one and copy files from it. This has nothing to do with the server that the app syncs with, and you need no account.
+
+1. Open **Catalogues** in the menu, choose **Add a catalogue** and enter its address, such as `https://example.com/repo`.
+2. Search for a vendor, a model, an ident number or a file name.
+3. Choose **Copy** beside the device. Pictures and manuals come along if you leave the tick.
+
+The files are then in your library like any others, and go to your server with the next sync. The notes of each file say where it was copied from. A file that is Internal Verified in the catalogue is Unverified here until someone has checked it. Choose **Copy again** later to get a newer file.
+
+On the web page of a workspace, **Catalogues** does the same with the catalogues that an administrator has chosen.
+
 # Work with a device
 
 ![A device with its files, pictures and details](images/web-device.png)

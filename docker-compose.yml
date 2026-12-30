@@ -16,6 +16,7 @@ services:
       SERVER_MODE: ${SERVER_MODE:-workspace}
       # Only for a reverse proxy in front of the server, and for the limits of a catalogue.
       TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+      CATALOGUE_NETWORKS: ${CATALOGUE_NETWORKS:-}
       VISITOR_REQUESTS: ${VISITOR_REQUESTS:-300}
       VISITOR_DOWNLOADS: ${VISITOR_DOWNLOADS:-10}
       VISITOR_EXPORT_DEVICES: ${VISITOR_EXPORT_DEVICES:-500}

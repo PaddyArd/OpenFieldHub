@@ -171,7 +171,7 @@ public sealed class ViewTests : IDisposable
         version.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Restore").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Settle();
         Assert.Equal(("PLC01", "P-2041", "2.1"), (repo.GetProject(project.Id, state.Viewer).Project.Plc, repo.GetProject(project.Id, state.Viewer).Project.Number, repo.GetProject(project.Id, state.Viewer).Version));
         window.Open("add"); await See("add");
-        window.Open("link"); await See("link");
+        window.Open("link"); await See("link"); window.Open("catalogues"); await See("catalogues-none");
         window.Open("recycled"); await See("recycled");
         window.Open("settings"); await See("settings");
         using var copies = new TempFolder();
