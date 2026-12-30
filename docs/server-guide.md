@@ -600,6 +600,14 @@ Choose the newest backup that is named after the version you are leaving. What w
 2. Fetch the new version of the repository.
 3. Run `docker compose up -d --build`. This also updates the helper.
 
+**From version 2.x to 3.0** the Update button cannot be used, because the program moved to another repository. Update by hand once:
+
+1. Make a backup.
+2. Get version 3.0 from `https://github.com/PaddyArd/OpenFieldHub` into a new folder, and copy `.env` from the old folder into it.
+3. Run `docker compose up -d --build` in the new folder. It takes over the containers and volumes of the old one, so do not run `docker compose down -v`.
+
+After that the button works for later versions.
+
 After an update with the button, the copy of the repository on the server is older than what runs. Fetch the new version before you use `--build` again, or you go back to the old program. `docker compose up -d` without `--build` is always safe, except during an update.
 
 ## Update the apps
