@@ -6,6 +6,11 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Fixed
+
+- **After an update, browsers load the new web page at once.** A service in front of the server, such as Cloudflare, can tell browsers to keep the old one for hours. After the update to 3.1.0, the page for signing up could then lack the field "Who are you?" and refuse every account. Ctrl+F5 helps until the server has this version.
+- If the server does not answer when someone chooses their name, the page says so and no longer shows a form that cannot work.
+
 ## 3.1.0, 30 December 2026
 
 ### Before you update
