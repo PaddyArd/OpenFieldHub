@@ -61,13 +61,14 @@ internal static class Security
 
             // Without an address that exists, someone has to be signed in to be told so.
             var library = http.RequestServices.GetRequiredService<Repository>();
-            if (Access.Of(http.GetEndpoint(), library.IsCatalogue) is not { } level) throw new Refused(403, "This server is a catalogue. It has no projects, and the apps cannot connect to it.");
+            if (Access.Of(http.GetEndpoint(), library.IsCatalogue) is not { } level) throw new Refused(403, library.IsCatalogue ? "This server is a catalogue. It has no projects, and the apps cannot connect to it." : "Only a catalogue has this, and this server is a workspace.");
             var signedIn = http.UserOrNull() is not null;
             // An app whose sign-in has ended has to hear that, and not get a visitor's answer.
             var visits = level == Level.Visitor && !signedIn && bearer is null && (library.IsCatalogue || library.AllowsVisitors);
-            if (!signedIn || http.Request.Path.StartsWithSegments("/api/auth"))
+            // Anyone can have an account in a catalogue, so it does not let them send more either.
+            if (!signedIn || http.IsVisitor() || http.Request.Path.StartsWithSegments("/api/auth"))
             {
-                var limit = visits ? MostFromVisitors : MostBeforeSignIn;
+                var limit = signedIn && http.GetEndpoint()?.Metadata.GetMetadata<Access.Accepts>() is { } more ? more.Bytes : visits || signedIn && level == Level.Visitor ? MostFromVisitors : MostBeforeSignIn;
                 if (http.Request.ContentLength > limit) throw new Refused(413, "The request is too large.");
                 if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } most) most.MaxRequestBodySize = limit;
             }

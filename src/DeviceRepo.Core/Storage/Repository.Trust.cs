@@ -128,14 +128,16 @@ public sealed partial class Repository
         if (!PackageSignature.MayHave(r.FileName) || FindMark(db, tx, MarkId(MarkKinds.Signature, r.DeviceId, r.Sha256)) is not null || data is null && !Blobs.Exists(r.Sha256)) return;
         var trusted = Signers(db, tx).Select(s => s.Fingerprint).ToHashSet();
         var result = PackageSignature.Check(data ?? Blobs.Read(r.Sha256), trusted.Contains);
-        var value = result.Finding switch
-        {
-            SignatureFinding.None => SignatureMarks.None, SignatureFinding.Broken => SignatureMarks.Broken, SignatureFinding.Partial => SignatureMarks.Partial,
-            _ => trusted.Contains(result.Signer!) ? SignatureMarks.Trusted : SignatureMarks.Unknown,
-        };
+        var value = Found(result, trusted);
         var issuer = result.Issuer is null ? "" : $" Certificate issued by {result.Issuer}, valid until {result.ValidUntil:yyyy-MM-dd}.";
         SaveMark(db, tx, NewMark(MarkKinds.Signature, r, value, null) with { Note = result.Text + issuer, Signer = result.Signer }, _isServer ? null : "dirty = 0");
     }
+
+    private static string Found(SignatureResult result, HashSet<string> trusted) => result.Finding switch
+    {
+        SignatureFinding.None => SignatureMarks.None, SignatureFinding.Broken => SignatureMarks.Broken, SignatureFinding.Partial => SignatureMarks.Partial,
+        _ => trusted.Contains(result.Signer!) ? SignatureMarks.Trusted : SignatureMarks.Unknown,
+    };
 
     /// <summary>For files that were there before signatures were checked.</summary>
     private void CheckOldSignatures()

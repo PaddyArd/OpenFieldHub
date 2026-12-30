@@ -70,7 +70,7 @@ internal static class ApiEndpoints
             accounts.Add(name, body.Password, body.IsAdmin);
             if (projects > 0 && body.SamePerson == false) { repo.HandOverProjects(name, http.User().UserName); log.HandedOver(http, name, projects); }
             // The same goes for what the earlier one deleted.
-            if (body.SamePerson != true) repo.ForgetWhoDeleted(name);
+            if (body.SamePerson != true) { repo.ForgetWhoDeleted(name); repo.ForgetSubmitter(name); }
             log.Added(http, body);
             return Results.NoContent();
         });
@@ -81,10 +81,11 @@ internal static class ApiEndpoints
             log.Changed(http, name, body);
             return Results.NoContent();
         });
-        users.MapDelete("/{name}", (string name, HttpContext http, Accounts accounts, AccountLog log) =>
+        users.MapDelete("/{name}", (string name, HttpContext http, Accounts accounts, AccountLog log, Repository repo) =>
         {
             if (IsSelf(http, name)) throw new DeviceRepoException("You cannot remove yourself.");
             accounts.Remove(name);
+            repo.ForgetSubmitter(name);
             log.Removed(http, name);
             return Results.NoContent();
         });
@@ -110,9 +111,10 @@ internal static class ApiEndpoints
         {
             http.CheckVisitor(repo, id);
             var detail = repo.GetDevice(id);
+            if (repo.IsCatalogue) detail = detail with { Ratings = repo.GetRatings(detail, http.UserOrNull()?.UserName) };
             if (http.IsVisitor()) return (object)Access.ForVisitor(detail);
             var (device, lines, pictures, documents) = detail;
-            return new { device, lines, pictures, documents, trust = detail.Trust, notes = DeviceNotes.Read(device.Notes) };
+            return new { device, lines, pictures, documents, trust = detail.Trust, ratings = detail.Ratings, notes = DeviceNotes.Read(device.Notes) };
         }).ForVisitors();
         api.MapPost("/notes/preview", (NoteBody body) => { DeviceNotes.Check(body.Notes); return DeviceNotes.Read(body.Notes); }).InCatalogue(Level.Administrator);
         api.MapPatch("/devices/{id}", (string id, DeviceChanges body, HttpContext http, Repository repo) => repo.UpdateDevice(id, body, http.User().UserName)).InCatalogue(Level.Administrator);

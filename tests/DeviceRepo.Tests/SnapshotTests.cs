@@ -41,6 +41,21 @@ public sealed class SnapshotTests : IDisposable
     private string[] Contents() => [.. Directory.EnumerateFiles(Path.Combine(Copies, "files"), "*", SearchOption.AllDirectories)];
 
     [Fact]
+    public void Files_that_wait_for_an_administrator_are_in_a_snapshot()
+    {
+        var sent = _repo.Submit(new(File(1).Name, File(1).Data, TrustStates.Vendor, null, null), "ann");
+        var name = Make().Make(Start);
+        _repo.Decline(sent.Id, null, Boss);
+        Assert.False(_repo.Blobs.Exists(sent.Sha256!));
+        Assert.Equal(0, Restore(Make(), name).Incomplete);
+        _repo.Approve(sent.Id, null, Boss);
+        Assert.Equal(1, Devices);
+        // The library of an older server has no such table.
+        using (var db = new SqliteConnection($"Data Source={Path.Combine(Data, "library", "library.db")}")) { db.Open(); using var drop = db.CreateCommand(); drop.CommandText = "DROP TABLE submissions"; drop.ExecuteNonQuery(); }
+        Assert.Equal(1, Make().Make(Start.AddDays(1)) is null ? 0 : Make().Status.Files);
+    }
+
+    [Fact]
     public void A_snapshot_of_a_running_server_brings_everything_back()
     {
         var id = Add(File(1));

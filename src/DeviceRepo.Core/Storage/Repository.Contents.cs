@@ -19,6 +19,10 @@ public sealed partial class Repository
         UNION SELECT f.sha256 FROM project_version_files f JOIN project_versions v ON v.id = f.version_id
             WHERE v.id NOT IN (SELECT id FROM recycled WHERE purged = 1) AND v.project_id NOT IN (SELECT id FROM recycled WHERE purged = 1)
         """;
+    /// <summary>Files that people sent and that wait for an administrator. Apart, because a library of an older server does not have the table.</summary>
+    internal const string SubmittedContents = "SELECT sha256 FROM submissions WHERE state = 'waiting' AND sha256 IS NOT NULL";
+    /// <summary>What something in the library, a project or a version names, also if that was deleted.</summary>
+    private const string RecordedContents = "SELECT sha256 FROM revisions UNION SELECT sha256 FROM pictures WHERE sha256 IS NOT NULL UNION SELECT sha256 FROM project_items UNION SELECT sha256 FROM project_version_files";
 
     private void CreateServerTables()
     {
@@ -32,6 +36,7 @@ public sealed partial class Repository
             """);
         CreateRecycleTables(db);
         CreateAuditTables(db);
+        CreateSubmissionTables(db);
     }
 
     /// <summary>Saves contents that an app sends ahead of the record they belong to.</summary>
@@ -112,10 +117,11 @@ public sealed partial class Repository
                 using var tx = db.BeginTransaction();
                 if (!IsCatalogue) TrimAllVersions(db, tx);
                 Purge(db, tx, now);
+                Execute(db, tx, "DELETE FROM submissions WHERE state <> 'waiting' AND decided_at < $d", ("$d", Date(now - KeepDecided)));
                 var keep = TimeSpan.FromDays(RecycleDays);
                 HashSet<string> Read(string sql, params (string, object?)[] args) => [.. Query(db, tx, sql, r => r.GetString(0), args)];
-                var recorded = Read("SELECT sha256 FROM revisions UNION SELECT sha256 FROM pictures WHERE sha256 IS NOT NULL UNION SELECT sha256 FROM project_items UNION SELECT sha256 FROM project_version_files");
-                var needed = Read($"{NeededContents} UNION SELECT sha256 FROM uploads WHERE at >= $u", ("$u", Date(now - KeepUploads)));
+                var recorded = Read(RecordedContents);
+                var needed = Read($"{NeededContents} UNION {SubmittedContents} UNION SELECT sha256 FROM uploads WHERE at >= $u", ("$u", Date(now - KeepUploads)));
                 // Projects wait for the server to be a workspace again, with the files that were taken out of them.
                 if (IsCatalogue) needed.UnionWith(Read("SELECT sha256 FROM project_items WHERE project_id NOT IN (SELECT id FROM recycled WHERE purged = 1)"));
                 // These have had their time in the recycle bin.

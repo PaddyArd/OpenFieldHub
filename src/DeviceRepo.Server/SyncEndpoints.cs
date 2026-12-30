@@ -14,7 +14,7 @@ internal static class SyncEndpoints
         app.MapGet("/api/info", (string? lastRun, HttpContext http, Repository repo) =>
             new ServerInfo("OpenFieldHub", repo.IsCatalogue && http.IsVisitor() ? "" : Security.Version, repo.LibraryId, http.UserOrNull()?.UserName, http.UserOrNull()?.IsAdmin ?? false,
                 run, lastRun is null || repo.GetSetting("run:" + lastRun) is not null, SyncClient.Protocol, http.RequestServices.GetRequiredService<Updates>().MinimumProtocol, http.RequestServices.GetRequiredService<Https>().Port, repo.IsCatalogue || repo.AllowsVisitors,
-                !repo.IsCatalogue && http.UserOrNull() is { } user ? repo.OwnSettings(user.UserName) : null, !repo.IsCatalogue && http.UserOrNull()?.IsAdmin == true ? repo.CountOpenRequests() : 0, repo.Mode)).ForAnyone();
+                !repo.IsCatalogue && http.UserOrNull() is { } user ? repo.OwnSettings(user.UserName) : null, http.UserOrNull()?.IsAdmin != true ? 0 : repo.IsCatalogue ? repo.CountWaitingSubmissions() : repo.CountOpenRequests(), repo.Mode)).ForAnyone();
 
         app.MapPost("/api/auth/token", (SignInRequest body, HttpContext http, Accounts accounts, SignInLimiter limiter, AccountLog log) =>
         {

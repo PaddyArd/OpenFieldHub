@@ -172,6 +172,7 @@ internal static class SignUpEndpoints
             using var turn = http.RequestServices.GetRequiredService<Limits>().BeginPassword(known: false);
             var (account, how) = accounts.Join(token, name, body.Password);
             repo.ForgetWhoDeleted(name);
+            repo.ForgetSubmitter(name);
             http.Response.Cookies.Delete(JoinCookie, Options(settings, SameSiteMode.Strict, null));
             log.SignedUp(http, account.UserName, Provider.NameOf(how));
             ApiEndpoints.StartSession(http, accounts, account);

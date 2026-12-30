@@ -146,6 +146,7 @@ public sealed partial class Snapshots(SnapshotOptions options, string version, A
                 CopyDatabases(work);
                 var library = Path.Combine(work, Library);
                 var needed = Contents(library, Repository.NeededContents);
+                if (Read(library, "SELECT name FROM sqlite_master WHERE name = 'submissions'").Count > 0) needed.UnionWith(Contents(library, Repository.SubmittedContents));
                 // The databases come first and the contents after them. The other way round, the newest contents would be missing.
                 var missing = CopyContents(needed);
                 // The daily cleaning may have removed something in between. A new copy of the database does not name it any more.
