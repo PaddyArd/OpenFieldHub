@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>OpenFieldHub</AssemblyName>
+    <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <ProjectReference Include="../DeviceRepo.Core/DeviceRepo.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.1" />
+  </ItemGroup>
+
+  <!--
+    The PDF reader is an optional part of the installers, so its native library goes into a folder of its own and stays out of
+    the list of files that the program needs to start. A publish for one system only takes the file of that system.
+  -->
+  <ItemGroup>
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8244" GeneratePathProperty="true" ExcludeAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="162.0.8244" GeneratePathProperty="true" ExcludeAssets="all" />
+    <Content Include="$(Pkgbblanchon_PDFium_Win32)/runtimes/win-x64/native/pdfium.dll" Link="readers/pdfium.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == '' or '$(RuntimeIdentifier)' == 'win-x64'" />
+    <Content Include="$(Pkgbblanchon_PDFium_Linux)/runtimes/linux-x64/native/libpdfium.so" Link="readers/libpdfium.so" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == '' or '$(RuntimeIdentifier)' == 'linux-x64'" />
+    <Content Include="../../packaging/LICENSE-pdfium.txt" Link="readers/LICENSE-pdfium.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../LICENSE;../../NOTICE;../../packaging/licences/*.txt" Link="licences/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeviceRepo.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

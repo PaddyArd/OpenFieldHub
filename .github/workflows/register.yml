@@ -1,0 +1,19 @@
+name: Change register
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+permissions:
+  contents: read
+jobs:
+  entry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A change to the program has an entry in CHANGELOG.md
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-register') }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: packaging/check-register.sh "$BASE" "$HEAD"

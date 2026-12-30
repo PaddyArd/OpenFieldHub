@@ -1,0 +1,163 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="DeviceRepo.Desktop.App" Name="OpenFieldHub" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- The same colours as the web page, app.css. Navy and cyan from the logo, and no pure white. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Window">#0e1824</SolidColorBrush><SolidColorBrush x:Key="Nav">#0b131d</SolidColorBrush><SolidColorBrush x:Key="Surface">#142131</SolidColorBrush>
+          <SolidColorBrush x:Key="Raised">#1b2b3e</SolidColorBrush><SolidColorBrush x:Key="Input">#0b131d</SolidColorBrush><SolidColorBrush x:Key="Hover">#21344a</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#263a50</SolidColorBrush><SolidColorBrush x:Key="Line2">#64829f</SolidColorBrush><SolidColorBrush x:Key="Text">#e3ebf2</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#9bb0c3</SolidColorBrush><SolidColorBrush x:Key="Accent">#2cc0df</SolidColorBrush><SolidColorBrush x:Key="Primary">#2cc0df</SolidColorBrush>
+          <SolidColorBrush x:Key="PrimaryHover">#5bd2ea</SolidColorBrush><SolidColorBrush x:Key="OnPrimary">#06131f</SolidColorBrush><SolidColorBrush x:Key="Tint">#103a4b</SolidColorBrush>
+          <SolidColorBrush x:Key="TintText">#8fe0f2</SolidColorBrush><SolidColorBrush x:Key="Ok">#7fd6a8</SolidColorBrush><SolidColorBrush x:Key="OkTint">#143a2c</SolidColorBrush>
+          <SolidColorBrush x:Key="Signed">#a9c8ff</SolidColorBrush><SolidColorBrush x:Key="SignedTint">#1c3560</SolidColorBrush><SolidColorBrush x:Key="Warn">#f0c069</SolidColorBrush>
+          <SolidColorBrush x:Key="WarnTint">#40300f</SolidColorBrush><SolidColorBrush x:Key="Plain">#a9b8c6</SolidColorBrush><SolidColorBrush x:Key="PlainTint">#22303f</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#ff9d8c</SolidColorBrush><SolidColorBrush x:Key="BadTint">#4a211d</SolidColorBrush><SolidColorBrush x:Key="Add">#12382c</SolidColorBrush>
+          <SolidColorBrush x:Key="Add2">#1f6a4e</SolidColorBrush><SolidColorBrush x:Key="Del">#45231f</SolidColorBrush><SolidColorBrush x:Key="Del2">#8a3b30</SolidColorBrush>
+          <SolidColorBrush x:Key="Chg">#33301c</SolidColorBrush><SolidColorBrush x:Key="Gsd">#b9a9e6</SolidColorBrush><SolidColorBrush x:Key="Gsdml">#8fc6e0</SolidColorBrush>
+          <SolidColorBrush x:Key="Eds">#e0b98c</SolidColorBrush><SolidColorBrush x:Key="Iodd">#9fd0a8</SolidColorBrush><SolidColorBrush x:Key="Esi">#e2a5a5</SolidColorBrush>
+          <SolidColorBrush x:Key="Can">#b9c78a</SolidColorBrush><SolidColorBrush x:Key="GsdPill" Color="#b9a9e6" Opacity="0.11"/><SolidColorBrush x:Key="GsdEdge" Color="#b9a9e6" Opacity="0.45"/><SolidColorBrush x:Key="GsdmlPill" Color="#8fc6e0" Opacity="0.11"/><SolidColorBrush x:Key="GsdmlEdge" Color="#8fc6e0" Opacity="0.45"/>
+          <SolidColorBrush x:Key="EdsPill" Color="#e0b98c" Opacity="0.11"/><SolidColorBrush x:Key="EdsEdge" Color="#e0b98c" Opacity="0.45"/><SolidColorBrush x:Key="IoddPill" Color="#9fd0a8" Opacity="0.11"/><SolidColorBrush x:Key="IoddEdge" Color="#9fd0a8" Opacity="0.45"/><SolidColorBrush x:Key="EsiPill" Color="#e2a5a5" Opacity="0.11"/><SolidColorBrush x:Key="EsiEdge" Color="#e2a5a5" Opacity="0.45"/>
+          <SolidColorBrush x:Key="CanPill" Color="#b9c78a" Opacity="0.11"/><SolidColorBrush x:Key="CanEdge" Color="#b9c78a" Opacity="0.45"/><SolidColorBrush x:Key="PlainPill" Color="#a9b8c6" Opacity="0.11"/><SolidColorBrush x:Key="PlainEdge" Color="#a9b8c6" Opacity="0.45"/><SolidColorBrush x:Key="Logo">#f2f6f9</SolidColorBrush>
+          <SolidColorBrush x:Key="Logo2">#1cb9da</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Window">#e4e9ed</SolidColorBrush><SolidColorBrush x:Key="Nav">#d7dfe5</SolidColorBrush><SolidColorBrush x:Key="Surface">#eef2f4</SolidColorBrush>
+          <SolidColorBrush x:Key="Raised">#f6f8f9</SolidColorBrush><SolidColorBrush x:Key="Input">#f6f8f9</SolidColorBrush><SolidColorBrush x:Key="Hover">#d5e0e7</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#bccad4</SolidColorBrush><SolidColorBrush x:Key="Line2">#667c8e</SolidColorBrush><SolidColorBrush x:Key="Text">#0b1f3a</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#465b70</SolidColorBrush><SolidColorBrush x:Key="Accent">#00657c</SolidColorBrush><SolidColorBrush x:Key="Primary">#0b1f3a</SolidColorBrush>
+          <SolidColorBrush x:Key="PrimaryHover">#17355c</SolidColorBrush><SolidColorBrush x:Key="OnPrimary">#f2f6f9</SolidColorBrush><SolidColorBrush x:Key="Tint">#c3e3ec</SolidColorBrush>
+          <SolidColorBrush x:Key="TintText">#004a5c</SolidColorBrush><SolidColorBrush x:Key="Ok">#0f5a39</SolidColorBrush><SolidColorBrush x:Key="OkTint">#cbe6d7</SolidColorBrush>
+          <SolidColorBrush x:Key="Signed">#1b4590</SolidColorBrush><SolidColorBrush x:Key="SignedTint">#d0dff6</SolidColorBrush><SolidColorBrush x:Key="Warn">#744800</SolidColorBrush>
+          <SolidColorBrush x:Key="WarnTint">#f3e0b5</SolidColorBrush><SolidColorBrush x:Key="Plain">#46586a</SolidColorBrush><SolidColorBrush x:Key="PlainTint">#d6dee5</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#9b2a1a</SolidColorBrush><SolidColorBrush x:Key="BadTint">#f3d3cc</SolidColorBrush><SolidColorBrush x:Key="Add">#cfe8da</SolidColorBrush>
+          <SolidColorBrush x:Key="Add2">#96d0b0</SolidColorBrush><SolidColorBrush x:Key="Del">#f3d8d2</SolidColorBrush><SolidColorBrush x:Key="Del2">#e8a99c</SolidColorBrush>
+          <SolidColorBrush x:Key="Chg">#efe6cb</SolidColorBrush><SolidColorBrush x:Key="Gsd">#54408f</SolidColorBrush><SolidColorBrush x:Key="Gsdml">#0f5b7d</SolidColorBrush>
+          <SolidColorBrush x:Key="Eds">#7a4a12</SolidColorBrush><SolidColorBrush x:Key="Iodd">#25613a</SolidColorBrush><SolidColorBrush x:Key="Esi">#8a3535</SolidColorBrush>
+          <SolidColorBrush x:Key="Can">#4d5a14</SolidColorBrush><SolidColorBrush x:Key="GsdPill" Color="#54408f" Opacity="0.11"/><SolidColorBrush x:Key="GsdEdge" Color="#54408f" Opacity="0.45"/><SolidColorBrush x:Key="GsdmlPill" Color="#0f5b7d" Opacity="0.11"/><SolidColorBrush x:Key="GsdmlEdge" Color="#0f5b7d" Opacity="0.45"/>
+          <SolidColorBrush x:Key="EdsPill" Color="#7a4a12" Opacity="0.11"/><SolidColorBrush x:Key="EdsEdge" Color="#7a4a12" Opacity="0.45"/><SolidColorBrush x:Key="IoddPill" Color="#25613a" Opacity="0.11"/><SolidColorBrush x:Key="IoddEdge" Color="#25613a" Opacity="0.45"/><SolidColorBrush x:Key="EsiPill" Color="#8a3535" Opacity="0.11"/><SolidColorBrush x:Key="EsiEdge" Color="#8a3535" Opacity="0.45"/>
+          <SolidColorBrush x:Key="CanPill" Color="#4d5a14" Opacity="0.11"/><SolidColorBrush x:Key="CanEdge" Color="#4d5a14" Opacity="0.45"/><SolidColorBrush x:Key="PlainPill" Color="#46586a" Opacity="0.11"/><SolidColorBrush x:Key="PlainEdge" Color="#46586a" Opacity="0.45"/><SolidColorBrush x:Key="Logo">#0b1f3a</SolidColorBrush>
+          <SolidColorBrush x:Key="Logo2">#00a8c9</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <FontFamily x:Key="Mono">avares://OpenFieldHub/Assets/Fonts#JetBrains Mono, Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace</FontFamily>
+      <x:Double x:Key="ControlContentThemeFontSize">13.5</x:Double>
+      <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+      <x:Double x:Key="TextControlThemeMinHeight">30</x:Double>
+      <x:Double x:Key="ComboBoxMinHeight">30</x:Double>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact">
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#2cc0df" RegionColor="#142131" ErrorText="#ff9d8c" BaseHigh="#e3ebf2" BaseMedium="#9bb0c3" BaseMediumHigh="#c3d0dc" BaseMediumLow="#64829f" BaseLow="#263a50"
+          AltHigh="#0b131d" AltLow="#0b131d" AltMedium="#0b131d" AltMediumHigh="#0b131d" AltMediumLow="#0b131d" ChromeAltLow="#e3ebf2" ChromeBlackHigh="#000000" ChromeBlackLow="#9bb0c3" ChromeBlackMedium="#060b11" ChromeBlackMediumLow="#060b11"
+          ChromeDisabledHigh="#263a50" ChromeDisabledLow="#64829f" ChromeGray="#64829f" ChromeHigh="#64829f" ChromeLow="#0b131d" ChromeMedium="#142131" ChromeMediumLow="#1b2b3e" ChromeWhite="#e3ebf2" ListLow="#21344a" ListMedium="#263a50"/>
+        <ColorPaletteResources x:Key="Light" Accent="#00657c" RegionColor="#eef2f4" ErrorText="#9b2a1a" BaseHigh="#0b1f3a" BaseMedium="#465b70" BaseMediumHigh="#26394f" BaseMediumLow="#667c8e" BaseLow="#bccad4"
+          AltHigh="#f6f8f9" AltLow="#f6f8f9" AltMedium="#f6f8f9" AltMediumHigh="#f6f8f9" AltMediumLow="#f6f8f9" ChromeAltLow="#0b1f3a" ChromeBlackHigh="#0b1f3a" ChromeBlackLow="#bccad4" ChromeBlackMedium="#465b70" ChromeBlackMediumLow="#667c8e"
+          ChromeDisabledHigh="#bccad4" ChromeDisabledLow="#667c8e" ChromeGray="#667c8e" ChromeHigh="#bccad4" ChromeLow="#eef2f4" ChromeMedium="#e4e9ed" ChromeMediumLow="#eef2f4" ChromeWhite="#f6f8f9" ListLow="#d5e0e7" ListMedium="#bccad4"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
+
+    <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource Window}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontSize" Value="13.5"/></Style>
+    <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
+    <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{DynamicResource Mono}"/><Setter Property="FontSize" Value="12.5"/></Style>
+    <Style Selector="Path.icon"><Setter Property="StrokeThickness" Value="1.5"/><Setter Property="StrokeLineCap" Value="Round"/><Setter Property="StrokeJoin" Value="Round"/></Style>
+
+    <Style Selector="Button"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="11,0"/><Setter Property="MinHeight" Value="31"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/></Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Line}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource Primary}"/><Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/><Setter Property="BorderBrush" Value="{DynamicResource Primary}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource PrimaryHover}"/><Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/></Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Primary}"/><Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/></Style>
+    <Style Selector="Button.plain"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Button.plain:disabled /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Button.square"><Setter Property="Padding" Value="7,0"/></Style>
+    <Style Selector="Button.link"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource TintText}"/></Style>
+    <Style Selector="Button.nav"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="0"/></Style>
+    <Style Selector="Button.nav.on"><Setter Property="Background" Value="{DynamicResource Raised}"/></Style>
+    <Style Selector="Button.nav Border.mark"><Setter Property="Width" Value="3"/><Setter Property="Margin" Value="0,9"/><Setter Property="CornerRadius" Value="2"/></Style>
+    <Style Selector="Button.nav.on Border.mark"><Setter Property="Background" Value="{DynamicResource Accent}"/></Style>
+    <Style Selector="Button.tab"><Setter Property="Background" Value="Transparent"/><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="8,0"/><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="Button.tab.on"><Setter Property="Background" Value="{DynamicResource Tint}"/><Setter Property="Foreground" Value="{DynamicResource TintText}"/><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
+    <Style Selector="Button.tab.on TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource TintText}"/></Style>
+    <Style Selector="Button.nav.on Path.icon"><Setter Property="Stroke" Value="{DynamicResource Accent}"/></Style>
+    <Style Selector="Button.nav.on TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.vendor"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="DataGrid.compact TextBlock.vendor"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="Button.card"><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Padding" Value="14"/><Setter Property="CornerRadius" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Top"/></Style>
+
+    <Style Selector="Border.panel"><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/></Style>
+    <Style Selector="Border.tag"><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="3"/><Setter Property="Padding" Value="6,1"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+    <Style Selector="Border.tag > TextBlock"><Setter Property="FontSize" Value="11.5"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
+    <Style Selector="Border.pill"><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="3"/><Setter Property="Padding" Value="5,2,7,2"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+    <Style Selector="Border.pill TextBlock"><Setter Property="FontFamily" Value="{DynamicResource Mono}"/><Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Border.tag.ok"><Setter Property="Background" Value="{DynamicResource OkTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.ok TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.tag.ok Path.icon"><Setter Property="Stroke" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.tag.current"><Setter Property="Background" Value="{DynamicResource Tint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.current TextBlock"><Setter Property="Foreground" Value="{DynamicResource TintText}"/></Style>
+    <Style Selector="Border.tag.current Path.icon"><Setter Property="Stroke" Value="{DynamicResource TintText}"/></Style>
+    <Style Selector="Border.tag.warn"><Setter Property="Background" Value="{DynamicResource WarnTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.warn TextBlock"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.tag.warn Path.icon"><Setter Property="Stroke" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.tag.bad"><Setter Property="Background" Value="{DynamicResource BadTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.bad TextBlock"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.bad Path.icon"><Setter Property="Stroke" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.trust"><Setter Property="CornerRadius" Value="11"/><Setter Property="Padding" Value="6,2,9,2"/></Style>
+    <Style Selector="Border.tag.trust TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Border.tag.trust-verified"><Setter Property="Background" Value="{DynamicResource OkTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.trust-verified TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.tag.trust-verified Path.icon"><Setter Property="Stroke" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.tag.trust-signed"><Setter Property="Background" Value="{DynamicResource SignedTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.trust-signed TextBlock"><Setter Property="Foreground" Value="{DynamicResource Signed}"/></Style>
+    <Style Selector="Border.tag.trust-signed Path.icon"><Setter Property="Stroke" Value="{DynamicResource Signed}"/></Style>
+    <Style Selector="Border.tag.trust-vendor"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/></Style>
+    <Style Selector="Border.tag.trust-vendor TextBlock"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="Border.tag.trust-vendor Path.icon"><Setter Property="Stroke" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="Border.tag.trust-draft"><Setter Property="Background" Value="{DynamicResource WarnTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.trust-draft TextBlock"><Setter Property="Foreground" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.tag.trust-draft Path.icon"><Setter Property="Stroke" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.tag.trust-unverified"><Setter Property="Background" Value="{DynamicResource PlainTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.trust-unverified TextBlock"><Setter Property="Foreground" Value="{DynamicResource Plain}"/></Style>
+    <Style Selector="Border.tag.trust-unverified Path.icon"><Setter Property="Stroke" Value="{DynamicResource Plain}"/></Style>
+    <Style Selector="Border.tag.trust-broken"><Setter Property="Background" Value="{DynamicResource BadTint}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Border.tag.trust-broken TextBlock"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.trust-broken Path.icon"><Setter Property="Stroke" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.fits TextBlock"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="Border.tag.fits Path.icon"><Setter Property="Stroke" Value="{DynamicResource Muted}"/></Style>
+    <Style Selector="Border.tag.fits.none TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Style>
+    <Style Selector="Border.tag.fits.in Path.icon"><Setter Property="Stroke" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.tag.fits.out"><Setter Property="Background" Value="{DynamicResource BadTint}"/><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.fits.out TextBlock"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.tag.fits.out Path.icon"><Setter Property="Stroke" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.note"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="13,9"/></Style>
+    <Style Selector="Border.note.warning"><Setter Property="Background" Value="{DynamicResource WarnTint}"/><Setter Property="BorderBrush" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.note.error"><Setter Property="Background" Value="{DynamicResource BadTint}"/><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="Border.drop"><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="20,28"/></Style>
+    <Style Selector="Border.drop.over"><Setter Property="Background" Value="{DynamicResource Tint}"/><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
+
+    <Style Selector="Expander"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="Padding" Value="4,2"/></Style>
+    <Style Selector="Expander /template/ ToggleButton#ExpanderHeader"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="4,0"/><Setter Property="MinHeight" Value="32"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Expander /template/ Border#ExpanderContent"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0,0,0,1"/></Style>
+    <Style Selector="CheckBox"><Setter Property="MinHeight" Value="25"/><Setter Property="MinWidth" Value="0"/></Style>
+    <Style Selector="DataGrid"><Setter Property="Background" Value="{DynamicResource Window}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Line}"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="CanUserResizeColumns" Value="True"/><Setter Property="RowHeight" Value="44"/></Style>
+    <Style Selector="DataGridColumnHeader"><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="8,0,2,0"/></Style>
+    <Style Selector="DataGridCell:current /template/ Grid#FocusVisual"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="DataGridCell TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+    <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle"><Setter Property="Fill" Value="{DynamicResource Tint}"/><Setter Property="Opacity" Value="1"/></Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0"/></Style>
+    <Style Selector="ListBox.diff > ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="20"/></Style>
+    <Style Selector="ToolTip"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/></Style>
+  </Application.Styles>
+</Application>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+    <Compile Include="../DeviceRepo.Tests/Samples.cs" />
+    <Compile Include="../DeviceRepo.Tests/PlcSamples.cs" />
+    <ProjectReference Include="../../src/DeviceRepo.Desktop/DeviceRepo.Desktop.csproj" />
+    <!-- Started as its own process by the sync test. -->
+    <ProjectReference Include="../../src/DeviceRepo.Server/DeviceRepo.Server.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

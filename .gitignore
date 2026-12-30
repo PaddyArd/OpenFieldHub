@@ -1,0 +1,11 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+/dist/
+# Local data and secrets
+/data/
+.env
+.claude/

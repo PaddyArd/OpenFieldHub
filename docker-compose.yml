@@ -1,0 +1,110 @@
+name: device-file-repository
+services:
+  server:
+    build:
+      context: .
+      target: server
+    image: device-file-repository
+    ports:
+      - "${PORT:-18080}:8080"
+      - "${HTTPS_PORT:-18443}:8443"
+    environment:
+      # Creates the first administrator. Not used once there is one.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Copy .env.example to .env and set ADMIN_PASSWORD}
+      # "workspace" or "catalogue".
+      SERVER_MODE: ${SERVER_MODE:-workspace}
+      # Only for a reverse proxy in front of the server, and for the limits of a catalogue.
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+      VISITOR_REQUESTS: ${VISITOR_REQUESTS:-300}
+      VISITOR_DOWNLOADS: ${VISITOR_DOWNLOADS:-10}
+      VISITOR_EXPORT_DEVICES: ${VISITOR_EXPORT_DEVICES:-500}
+      VISITOR_EXPORT_MB: ${VISITOR_EXPORT_MB:-500}
+      # For people who make their own accounts. All of it is off without settings.
+      SIGN_UP: ${SIGN_UP:-off}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT: ${MICROSOFT_TENANT:-common}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # Only so that the web page can show the right address.
+      PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-18443}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-512}
+      MIN_FREE_MB: ${MIN_FREE_MB:-1024}
+      # For the page "Updates" and the installers of the apps. Without a token the server makes no connections.
+      UPDATE_TOKEN: ${UPDATE_TOKEN:-}
+      UPDATE_REPOSITORY: ${UPDATE_REPOSITORY:-PaddyArd/GSDRepo}
+    volumes:
+      - library:/data
+      - downloads:/downloads
+      - backups:/backups:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Keeps a flood of requests from taking all the memory of this computer.
+    mem_limit: ${MEMORY_LIMIT:-2g}
+    pids_limit: 512
+    # The log says who signed in and who changed users, so it is kept, but not without end.
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+    restart: unless-stopped
+  # Optional: does the work behind the Update button. It controls Docker, which means full control of this computer, so it has
+  # no network and takes only one kind of request. COMPOSE_PROFILES=updater in .env turns it on.
+  updater:
+    profiles: [updater]
+    build:
+      context: .
+      target: updater
+    image: device-file-repository-updater
+    depends_on: [server]
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # To read, write and hand back the files of the server's user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BACKUPS_KEEP: ${BACKUPS_KEEP:-3}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - library:/data
+      - downloads:/downloads:ro
+      - backups:/backups
+    restart: unless-stopped
+  # Optional: copies the library every night while the server runs. COMPOSE_PROFILES=snapshots in .env turns it on. It is apart from
+  # the server, so that the server cannot change the copies, and starts without them if the network share is away.
+  snapshots:
+    profiles: [snapshots]
+    # The image that the server builds.
+    image: device-file-repository
+    pull_policy: never
+    command: snapshots
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck: { disable: true }
+    environment:
+      SNAPSHOTS_DIR: /snapshots
+      SNAPSHOT_FOLDER: ${SNAPSHOT_FOLDER:-}
+      SNAPSHOT_TIME: ${SNAPSHOT_TIME:-02:00}
+      SNAPSHOT_KEEP: ${SNAPSHOT_KEEP:-14,8,12}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - library:/data
+      - backups:/backups:ro
+      - ${SNAPSHOT_FOLDER:-snapshots}:/snapshots
+    restart: unless-stopped
+volumes:
+  library:
+  downloads:
+  backups:
+  snapshots:

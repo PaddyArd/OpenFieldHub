@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeviceRepo.Core/DeviceRepo.Core.csproj" />
+    <Project Path="src/DeviceRepo.Desktop/DeviceRepo.Desktop.csproj" />
+    <Project Path="src/DeviceRepo.Server/DeviceRepo.Server.csproj" />
+    <Project Path="src/DeviceRepo.Updater/DeviceRepo.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeviceRepo.Desktop.Tests/DeviceRepo.Desktop.Tests.csproj" />
+    <Project Path="tests/DeviceRepo.Tests/DeviceRepo.Tests.csproj" />
+  </Folder>
+</Solution>

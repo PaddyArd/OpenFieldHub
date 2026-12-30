@@ -1,0 +1,8 @@
+**/bin
+**/obj
+.git
+.env
+data
+dist
+tests
+src/DeviceRepo.Desktop

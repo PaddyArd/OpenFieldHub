@@ -1,0 +1,259 @@
+using System.IO.Compression;
+using System.Text;
+using DeviceRepo.Core;
+using DeviceRepo.Core.Reading;
+using DeviceRepo.Core.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace DeviceRepo.Tests;
+
+public sealed class RepositoryTests : IDisposable
+{
+    private readonly TempFolder _folder = new();
+    private readonly Repository _repo;
+    public RepositoryTests() => _repo = new Repository(_folder["lib"], isServer: false);
+    public void Dispose() { _repo.Dispose(); _folder.Dispose(); }
+
+    private ImportResult Add(InputFile file, ImportOptions? options = null) => Assert.Single(_repo.Import([file], options ?? new ImportOptions { Author = "pat" }));
+
+    [Fact]
+    public void Languages_share_one_entry_and_do_not_replace_each_other()
+    {
+        var results = _repo.Import([Samples.GsdFile("EXWO0ABC.gsd"), Samples.GsdFile("EXWO0ABC.gse", extra: "; english"), Samples.GsdFile("EXWO0ABC.gsg", extra: "; deutsch")], new());
+        var detail = _repo.GetDevice(Assert.Single(results.Select(r => r.DeviceId).Distinct())!);
+        Assert.Equal(["de", "default", "en"], detail.Lines.Select(l => l.Language).Order(StringComparer.Ordinal));
+        Assert.All(detail.Lines, l => Assert.Single(l.Revisions));
+        Assert.Equal(1, _repo.Search(new()).Total);
+    }
+
+    [Fact]
+    public void Same_ident_from_another_vendor_is_another_device()
+    {
+        Assert.NotEqual(Add(Samples.GsdFile()).DeviceId, Add(Samples.GsdFile("OTHER.gsd", vendor: "Other Ltd")).DeviceId);
+    }
+
+    [Fact]
+    public void Adding_the_same_file_twice_does_nothing()
+    {
+        Add(Samples.GsdFile());
+        Assert.Equal(ImportStatus.Duplicate, Add(Samples.GsdFile()).Status);
+    }
+
+    [Fact]
+    public void Newer_release_becomes_current_and_older_one_goes_into_history()
+    {
+        var middle = Add(Samples.Gsdml("20240101"));
+        var newest = Add(Samples.Gsdml("20250101"));
+        var oldest = Add(Samples.Gsdml("20230101"));
+        Assert.Equal((ImportStatus.NewRevision, ImportStatus.NewRevision), (newest.Status, oldest.Status));
+        var line = Assert.Single(_repo.GetDevice(middle.DeviceId!).Lines);
+        Assert.Equal(newest.RevisionId, line.CurrentId);
+        Assert.Equal(3, line.Revisions.Count);
+        Assert.False(line.Conflict);
+    }
+
+    [Fact]
+    public void Edit_restore_and_history()
+    {
+        var first = Add(Samples.GsdFile());
+        var text = _repo.GetText(_repo.GetRevision(first.RevisionId!)).Text;
+        var edit = _repo.SaveText(first.RevisionId!, text.Replace("Pump 1", "Pump 9"), "Renamed", "pat");
+        var device = _repo.GetDevice(first.DeviceId!);
+        Assert.Equal(edit.Id, device.Lines[0].CurrentId);
+        Assert.Equal((Origins.Modified, "Renamed", "pat"), (edit.Origin, edit.Notes, edit.Author));
+        Assert.Equal(1, _repo.Search(new() { ModifiedOnly = true }).Total);
+        // The original bytes are untouched.
+        Assert.Equal(Samples.GsdFile().Data, _repo.GetContent(_repo.GetRevision(first.RevisionId!)));
+        var back = _repo.Restore(first.RevisionId!, "pat");
+        Assert.Equal(back.Id, _repo.GetDevice(first.DeviceId!).Lines[0].CurrentId);
+        Assert.Equal(Samples.GsdFile().Data, _repo.GetContent(back));
+    }
+
+    [Fact]
+    public void Saving_without_a_change_is_refused()
+    {
+        var first = Add(Samples.GsdFile());
+        Assert.Throws<DeviceRepoException>(() => _repo.SaveText(first.RevisionId!, _repo.GetText(_repo.GetRevision(first.RevisionId!)).Text, "x", "pat"));
+    }
+
+    [Fact]
+    public void Two_edits_of_the_same_revision_are_a_conflict_until_resolved()
+    {
+        var first = Add(Samples.GsdFile());
+        var text = _repo.GetText(_repo.GetRevision(first.RevisionId!)).Text;
+        var a = _repo.SaveText(first.RevisionId!, text + "; a\n", "a", "pat");
+        _repo.SaveText(first.RevisionId!, text + "; b\n", "b", "sam");
+        Assert.True(_repo.GetDevice(first.DeviceId!).Lines[0].Conflict);
+        Assert.Equal(1, _repo.Search(new() { ConflictsOnly = true }).Total);
+        _repo.ResolveConflict(a.Id, "Keep a", "pat");
+        var line = _repo.GetDevice(first.DeviceId!).Lines[0];
+        Assert.False(line.Conflict);
+        Assert.Contains("; a", _repo.GetText(line.Revisions.First(r => r.Id == line.CurrentId)).Text);
+    }
+
+    [Fact]
+    public void Search_finds_vendor_model_ident_and_treats_wildcards_as_text()
+    {
+        Add(Samples.GsdFile()); Add(Samples.Eds()); Add(Samples.Gsdml());
+        Assert.Equal(3, _repo.Search(new() { Text = "example" }).Total);
+        Assert.Equal(1, _repo.Search(new() { Text = "0abc" }).Total);
+        Assert.Equal(1, _repo.Search(new() { Text = "example drive" }).Total);
+        Assert.Equal(1, _repo.Search(new() { Formats = ["EDS"] }).Total);
+        Assert.Equal(0, _repo.Search(new() { Text = "%" }).Total);
+        Assert.Equal(0, _repo.Search(new() { Text = "\"' OR 1=1 --" }).Total);
+    }
+
+    [Fact]
+    public void Filters_combine_and_facets_count_what_is_left()
+    {
+        _repo.Import([Samples.GsdFile(), Samples.Eds(), Samples.Gsdml(), Samples.GsdFile("OTHER.gsd", vendor: "Other Ltd"), Samples.GsdFile("OTHER.gsg", vendor: "Other Ltd")], new());
+        Assert.Equal(3, _repo.Search(new() { Formats = ["GSD", "EDS"] }).Total);
+        Assert.Equal(1, _repo.Search(new() { Formats = ["GSD", "EDS"], Vendors = ["other ltd"] }).Total);
+        Assert.Equal(1, _repo.Search(new() { Networks = ["EtherNet/IP"] }).Total);
+        Assert.Equal(1, _repo.Search(new() { Languages = ["de"] }).Total);
+        Assert.Equal(1, _repo.Search(new() { Categories = ["AC Drive"] }).Total);
+        var facets = _repo.GetFacets(new() { Vendors = ["Other Ltd"] });
+        // Other vendors stay on offer, but file types only count the chosen vendor.
+        Assert.Equal(2, facets.Vendors.Count);
+        Assert.Equal(new Facet("GSD", 1), Assert.Single(facets.Formats));
+        Assert.Equal(1, facets.Total);
+    }
+
+    [Fact]
+    public void A_manual_joins_the_only_device_in_its_zip()
+    {
+        static InputFile Zip(string name, params InputFile[] files)
+        {
+            var data = new MemoryStream();
+            using (var zip = new ZipArchive(data, ZipArchiveMode.Create)) foreach (var f in files) { using var s = zip.CreateEntry(f.Name).Open(); s.Write(f.Data); }
+            return new(name, data.ToArray());
+        }
+        InputFile manual = new("Manual.pdf", Samples.Bytes("%PDF-")), stray = new("Stray.docx", [1]);
+        var results = _repo.Import([Zip("a.zip", Samples.GsdFile(), manual), Zip("b.zip", Samples.Eds()), stray], new());
+        var pump = results.First(r => r.FileName == "EXWO0ABC.gsd").DeviceId!;
+        Assert.Equal(pump, results.Single(r => r.FileName == "Manual.pdf").DeviceId);
+        Assert.Equal(ImportStatus.Skipped, results.Single(r => r.FileName == "Stray.docx").Status);
+        Assert.Equal(pump, Assert.Single(_repo.Search(new() { WithDocument = true }).Items).Id);
+        Assert.Equal(2, _repo.Search(new()).Total);
+        _repo.DeleteAttachment(_repo.GetDevice(pump).Documents[0].Id, null);
+        Assert.Empty(_repo.Search(new() { WithDocument = true }).Items);
+    }
+
+    [Fact]
+    public void A_library_of_the_first_version_is_upgraded_and_keeps_everything()
+    {
+        var folder = _folder["old"];
+        string id;
+        using (var old = new Repository(folder, false)) id = old.Import([Samples.GsdFile(), new("PUMP_N.png", Samples.Png)], new())[0].DeviceId!;
+        using (var db = new SqliteConnection($"Data Source={Path.Combine(folder, "library.db")};Pooling=False"))
+        {
+            db.Open();
+            using var c = db.CreateCommand();
+            c.CommandText = "ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE devices DROP COLUMN document_count; ALTER TABLE pictures DROP COLUMN kind; ALTER TABLE pictures DROP COLUMN size; DROP TABLE offline; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 1";
+            c.ExecuteNonQuery();
+        }
+        using var repo = new Repository(folder, false);
+        Assert.Equal(Samples.Png.Length, Assert.Single(repo.GetDevice(id).Pictures).Size);
+        Assert.Equal(new OfflineChoice(true, true), repo.GetOffline(id));
+        Assert.Null(repo.GetSetting("sync_cursor"));
+        Assert.True(File.Exists(Path.Combine(folder, "library-before-upgrade.db")));
+    }
+
+    [Fact]
+    public void Projects_from_before_the_site_field_keep_their_customer_and_their_unsent_changes()
+    {
+        var folder = _folder["old"];
+        var me = new Viewer(null, false);
+        string id;
+        using (var old = new Repository(folder, false)) id = old.CreateProject(new() { Name = "Line", Customer = "ACME - North works" }, me).Id;
+        using (var db = new SqliteConnection($"Data Source={Path.Combine(folder, "library.db")};Pooling=False"))
+        {
+            db.Open();
+            using var c = db.CreateCommand();
+            c.CommandText = "ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 2";
+            c.ExecuteNonQuery();
+        }
+        using var repo = new Repository(folder, false);
+        var project = repo.GetProject(id, me).Project;
+        Assert.Equal(("ACME - North works", null, null, null), (project.Customer, project.Site, project.Area, project.Plc));
+        Assert.Equal(1, repo.CountUnsent());
+        Assert.Null(repo.GetSetting("sync_cursor"));
+        project = repo.ChangeProject(id, new() { Customer = "ACME", Site = "North works", Area = "Pumping", Plc = "PLC01" }, me);
+        Assert.Equal(("ACME", "North works", "Pumping", "PLC01"), (project.Customer, project.Site, project.Area, project.Plc));
+    }
+
+    [Fact]
+    public void A_library_from_before_project_versions_can_save_them()
+    {
+        var folder = _folder["old"];
+        var me = new Viewer(null, false);
+        string id;
+        using (var old = new Repository(folder, false)) id = old.CreateProject(new() { Name = "Line", Site = "North works" }, me).Id;
+        using (var db = new SqliteConnection($"Data Source={Path.Combine(folder, "library.db")};Pooling=False"))
+        {
+            db.Open();
+            using var c = db.CreateCommand();
+            c.CommandText = "ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; PRAGMA user_version = 3";
+            c.ExecuteNonQuery();
+        }
+        using var repo = new Repository(folder, false);
+        Assert.Equal("North works", repo.GetProject(id, me).Project.Site);
+        Assert.Equal("1.0", repo.SaveVersion(id, false, "First", me).Number);
+        Assert.Equal("First", Assert.Single(repo.GetVersions(id, me)).Comment);
+    }
+
+    [Fact]
+    public void Markdown_becomes_plain_blocks_without_unsafe_links()
+    {
+        var blocks = MarkdownDocument.Read("# Title\n\nA **bold** [good](https://example.com) and [bad](javascript:alert(1)) <b>x</b>\n\n3. three\n\n|a|b|\n|-|-|\n|1|2|\n");
+        Assert.Equal(["heading", "paragraph", "numbers", "table"], blocks.Select(b => b.Kind));
+        Assert.Contains(blocks[1].Text, t => t is { Text: "bold", Bold: true });
+        Assert.Equal("https://example.com/", Assert.Single(blocks[1].Text, t => t.Url is not null).Url);
+        Assert.Contains("<b>x</b>", string.Concat(blocks[1].Text.Select(t => t.Text)));
+        Assert.Equal(3, blocks[2].Level);
+        // Depth is limited, so that a hostile file cannot stop the reader.
+        Assert.NotEmpty(System.Text.Json.JsonSerializer.Serialize(MarkdownDocument.Read(string.Concat(Enumerable.Repeat("> ", 100)) + "deep")));
+        Assert.NotEmpty(MarkdownDocument.Read(string.Concat(Enumerable.Repeat("> ", 5000)) + "deep"));
+    }
+
+    [Fact]
+    public void Pictures_attach_to_the_device_that_names_them()
+    {
+        var results = _repo.Import([Samples.GsdFile(), Samples.Eds(), new("pump_n.png", Samples.Png)], new());
+        var device = results.First(r => r.FileName == "EXWO0ABC.gsd").DeviceId!;
+        Assert.Single(_repo.GetDevice(device).Pictures);
+        Assert.Throws<DeviceRepoException>(() => _repo.AddPicture(device, "x.png", Encoding.ASCII.GetBytes("<svg onload=alert(1)>"), null, null));
+        Assert.Throws<DeviceRepoException>(() => _repo.LinkPicture(device, "javascript:alert(1)", null, null));
+        _repo.LinkPicture(device, "https://example.com/a.png", null, null);
+        Assert.Equal(2, _repo.GetDevice(device).Pictures.Count);
+    }
+
+    [Fact]
+    public void Zip_import_and_export_round_trip()
+    {
+        var zip = new MemoryStream();
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, true))
+            foreach (var f in new[] { Samples.GsdFile("../../evil.gsd"), Samples.Eds(), new InputFile("setup.exe", [1]) })
+                using (var s = archive.CreateEntry(f.Name).Open()) s.Write(f.Data);
+        var results = _repo.Import([new("batch.zip", zip.ToArray())], new());
+        Assert.Equal(2, results.Count);
+        Assert.Contains(results, r => r.FileName == "evil.gsd");
+
+        var output = new MemoryStream();
+        Assert.Equal(2, _repo.Export(results.Select(r => r.DeviceId!), output, new ExportOptions()));
+        using var export = new ZipArchive(new MemoryStream(output.ToArray()));
+        Assert.Contains(export.Entries, e => e.Name == "evil.gsd");
+        Assert.Contains(export.Entries, e => e.Name == "contents.csv");
+        Assert.All(export.Entries, e => Assert.DoesNotContain("..", e.FullName));
+    }
+
+    [Fact]
+    public void Deleted_device_disappears_and_can_be_put_back()
+    {
+        var id = Add(Samples.GsdFile()).DeviceId!;
+        _repo.SetDeviceDeleted(id, true, "pat");
+        Assert.Equal(0, _repo.Search(new()).Total);
+        _repo.SetDeviceDeleted(id, false, "pat");
+        Assert.Equal(1, _repo.Search(new()).Total);
+    }
+}

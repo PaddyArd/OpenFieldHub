@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenFieldHub
+Comment=Library for industrial device description files
+Exec=openfieldhub
+Icon=openfieldhub
+Terminal=false
+Categories=Engineering;Development;
+StartupWMClass=OpenFieldHub

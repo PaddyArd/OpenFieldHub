@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="DiffPlex" Version="1.9.0" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The public key for releases. See Updates/ReleaseKey.cs. -->
+    <EmbeddedResource Include="Updates/release-key.pem" LogicalName="release-key.pem" />
+  </ItemGroup>
+</Project>

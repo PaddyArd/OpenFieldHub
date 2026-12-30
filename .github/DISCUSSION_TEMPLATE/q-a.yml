@@ -1,0 +1,32 @@
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach files from vendors, customer names, passwords or the address of your server.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to do, and what happens instead?
+      description: Copy messages as text, so that others can find them.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app shows it under Settings. The web page shows it to administrators under Updates.
+      placeholder: 3.0.0
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      multiple: true
+      options:
+        - App on Windows
+        - App on Linux
+        - Server or web page
+  - type: input
+    id: format
+    attributes:
+      label: Device file
+      description: If it is about one kind of file, its format and the vendor and model that it is for.
+      placeholder: GSDML, vendor and model

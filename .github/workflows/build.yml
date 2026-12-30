@@ -1,0 +1,179 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test --nologo
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t device-file-repository .
+      - name: The server answers
+        run: |
+          docker run -d --name server -p 8080:8080 -p 8443:8443 -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=only-for-this-test device-file-repository
+          for i in $(seq 20); do curl -fs http://localhost:8080/ >/dev/null && curl -fsk https://localhost:8443/ >/dev/null && exit 0; sleep 1; done
+          docker logs server; exit 1
+      - run: docker rm -f server
+      - name: The commands of the server guide work
+        run: |
+          set -eu
+          printf 'ADMIN_USERNAME=admin\nADMIN_PASSWORD=only-for-this-test\nPORT=18080\n' > .env
+          wait_for() { for i in $(seq 30); do curl -fs http://localhost:18080/ >/dev/null && return; sleep 1; done; docker compose logs; exit 1; }
+          status() { curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/api/auth/token -H 'Content-Type: application/json' -d "{\"userName\":\"admin\",\"password\":\"$1\"}"; }
+          docker compose up -d --build; wait_for
+          test "$(status only-for-this-test)" = 200
+          test "$(docker compose exec -T server id -u)" != 0
+          docker compose exec -T server test -s licences/LICENSE -a -s licences/NOTICE -a -s licences/libraries.txt
+          docker compose stop
+          docker run --rm -v device-file-repository_library:/data -v "${PWD}:/backup" ubuntu tar czf /backup/library.tar.gz -C /data .
+          docker compose start; wait_for
+          password=$(docker compose run --rm -T server reset-password admin | grep -oE '[0-9a-f]{20}')
+          test "$(status "$password")" = 200
+          test "$(status only-for-this-test)" = 401
+          # HTTP can be turned off, and the command of the guide brings it back.
+          page() { curl -fsSk -b jar -c jar -H 'X-DeviceRepo: 1' -H 'Content-Type: application/json' "$@"; }
+          page https://localhost:18443/api/auth/login -d "{\"userName\":\"admin\",\"password\":\"$password\"}"
+          page -X PUT https://localhost:18443/api/https/http -d '{"off":true}'
+          sleep 6
+          if curl -fs -m 5 http://localhost:18080/ >/dev/null; then echo 'HTTP still answers.'; exit 1; fi
+          docker compose restart; sleep 35
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q server)")" = healthy
+          docker compose run --rm -T server allow-http
+          docker compose restart; wait_for
+          docker compose down -v
+          docker compose create
+          docker run --rm -v device-file-repository_library:/data -v "${PWD}:/backup" ubuntu tar xzpf /backup/library.tar.gz -C /data
+          docker compose start; wait_for
+          test "$(status only-for-this-test)" = 200
+          # A snapshot of the running server, and back to it.
+          docker compose down -v
+          printf 'COMPOSE_PROFILES=snapshots\nSNAPSHOT_FOLDER=%s/snapshots\n' "$RUNNER_TEMP" >> .env
+          mkdir "$RUNNER_TEMP/snapshots"; sudo chown 1654 "$RUNNER_TEMP/snapshots"
+          docker compose up -d; wait_for
+          docker compose run --rm -T snapshots snapshot
+          if docker compose run --rm -T snapshots restore latest; then echo 'It restored under a running server.'; exit 1; fi
+          docker compose stop server
+          docker compose run --rm -T snapshots restore latest
+          docker compose start server; wait_for
+          test "$(status only-for-this-test)" = 200
+          docker compose run --rm -T snapshots delete-old-library
+          docker compose down -v
+      - name: Snapshots work on a second disk and on network shares
+        run: sudo packaging/test-snapshots.sh
+      - name: The Update button works, and a failed update is taken back
+        run: packaging/test-update.sh
+      # The image that was tested here is the one that servers get.
+      - name: Save the server image
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: docker save device-file-repository | gzip -9 > "openfieldhub-${GITHUB_REF_NAME#v}-server-linux-x64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: server-image
+          path: openfieldhub-*-server-linux-x64.tar.gz
+          compression-level: 0
+  installers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y nsis zip
+      - run: packaging/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: dist/*
+  windows-setup:
+    needs: installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process (Get-Item *-setup.exe) -ArgumentList '/S' -Wait
+          $folder = "$env:LOCALAPPDATA\Programs\OpenFieldHub"
+          $env:DEVICEREPO_DATA = "$env:RUNNER_TEMP\data"
+          $app = Start-Process "$folder\OpenFieldHub.exe" -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw "The app stopped with code $($app.ExitCode)." }
+          if (-not (Test-Path "$env:DEVICEREPO_DATA\library\library.db")) { throw 'The app made no library.' }
+          Stop-Process $app; $app.WaitForExit()
+          function Test-Readers($expected, $when) { if ((Test-Path "$folder\readers\pdfium.dll") -ne $expected) { throw "The readers are wrong $when." } }
+          Test-Readers $true 'after a normal install'
+          foreach ($file in 'LICENSE', 'NOTICE', 'app.txt', 'dotnet.txt', 'libraries.txt', 'skiasharp.txt') { if (-not (Test-Path "$folder\licences\$file")) { throw "The licence file $file is missing." } }
+          Start-Process "$folder\Modify.exe" -ArgumentList '/S', '/READERS=0' -Wait
+          Test-Readers $false 'after removing them'
+          Start-Process (Get-Item *-setup.exe) -ArgumentList '/S' -Wait
+          Test-Readers $false 'after an update, which keeps the choice'
+          $app = Start-Process "$folder\OpenFieldHub.exe" -PassThru
+          Start-Sleep 8
+          if ($app.HasExited) { throw 'The app does not start without the readers.' }
+          Stop-Process $app; $app.WaitForExit()
+          Start-Process "$folder\Modify.exe" -ArgumentList '/S', '/READERS=1' -Wait
+          Test-Readers $true 'after adding them again'
+          Start-Process "$folder\Uninstall.exe" -ArgumentList '/S', "_?=$folder" -Wait
+          if (Test-Path "$folder\OpenFieldHub.exe") { throw 'The app is still there after uninstalling.' }
+          Test-Readers $false 'after uninstalling'
+          if (-not (Test-Path "$env:DEVICEREPO_DATA\library\library.db")) { throw 'Uninstalling removed the library.' }
+          # An install from before 3.0 is found by its key. It is updated where it is, and what had the old name goes.
+          $old = "$env:LOCALAPPDATA\Programs\Device File Repository"; $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DeviceFileRepository'
+          New-Item $old -ItemType Directory | Out-Null; New-Item $key -Force | Out-Null
+          Set-ItemProperty $key InstallLocation $old
+          'exe', 'dll', 'deps.json', 'runtimeconfig.json' | ForEach-Object { Set-Content "$old\DeviceFileRepository.$_" 'old' }
+          Set-Content "$menu\Device File Repository.lnk" 'old'
+          Start-Process (Get-Item *-setup.exe) -ArgumentList '/S' -Wait
+          if (-not (Test-Path "$old\OpenFieldHub.exe")) { throw 'The update did not go into the folder of the earlier install.' }
+          if (Test-Path "$old\DeviceFileRepository.*") { throw 'The old program is still there.' }
+          if (Test-Path "$menu\Device File Repository.lnk") { throw 'The old entry in the Start menu is still there.' }
+          if (-not (Test-Path "$menu\OpenFieldHub.lnk")) { throw 'The new entry in the Start menu is missing.' }
+          if ((Get-ItemProperty $key).DisplayName -ne 'OpenFieldHub') { throw 'Windows shows the wrong name.' }
+  # Makes a draft that only people who can write to the repository see. Servers find it once someone publishes it.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, server, installers, windows-setup]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-image
+          path: release
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=${GITHUB_REF_NAME#v}
+          grep -q "<Version>$version</Version>" Directory.Build.props || { echo "The tag is $GITHUB_REF_NAME, but Directory.Build.props has another version."; exit 1; }
+          packaging/release-manifest.sh release "$version"
+          packaging/release-notes.sh "$version" > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Version $version" --notes-file notes.md release/*
