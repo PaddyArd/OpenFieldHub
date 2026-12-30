@@ -1,0 +1,19 @@
+name: Idea
+description: Something that OpenFieldHub should do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to get done?
+      description: Describe the work rather than the button. That leaves room for a better solution.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

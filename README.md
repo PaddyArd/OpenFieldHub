@@ -58,6 +58,7 @@ If the server has a GitHub token, it offers these files itself under **Get the a
 | [Developer guide](docs/developer-guide.md) | How it is built, the API, tests and releases | [Word](docs/word/developer-guide.docx) |
 | [Change register](CHANGELOG.md) | What changed in each version | |
 | [Contributing](CONTRIBUTING.md) | How to make a change | |
+| [Security](SECURITY.md) | How to report a security problem in private | |
 | [Third-party software](docs/third-party.md) | Parts made by others, and their licences | |
 
 ## Develop
