@@ -55,7 +55,8 @@ Changes to files in `wwwroot` need a rebuild of the server project, because the 
 | `URLS`, or `HTTP_PORTS` and `HTTPS_PORTS` | Server | Where to listen, ports 8080 and 8443 by default. |
 | `PUBLIC_HTTPS_PORT` | Server | The HTTPS port that people use, if Docker maps it to another. Only for the address on the Connection page. |
 | `MAX_UPLOAD_MB` | Server | Largest request, 512 by default. |
-| `UPDATE_TOKEN`, `UPDATE_REPOSITORY`, `UPDATE_API` | Server | Where releases come from. The last two are only for forks and tests. |
+| `UPDATE_CHECK` | Server | `off` stops looking for releases. |
+| `UPDATE_REPOSITORY`, `UPDATE_TOKEN`, `UPDATE_API` | Server | Where releases come from. For forks, private forks and tests. `PaddyArd/GSDRepo`, the address from before 3.0, stands for the one of today, because servers that are updated with the button keep their settings. |
 | `DOWNLOADS_DIR`, `BACKUPS_DIR` | Server, helper | Folders for the exchange between the two, in `DATA_DIR` by default. |
 | `SNAPSHOTS_DIR`, `SNAPSHOT_TIME`, `SNAPSHOT_KEEP` | Snapshots | Where they go, when, and how many. The folder is `snapshots` in `DATA_DIR` by default. |
 | `SNAPSHOT_RETRY_MINUTES` | Snapshots | Time until a failed snapshot is tried again, 60 by default. For tests. |
@@ -464,7 +465,7 @@ The .NET runtime is included in each. The Windows setup is not signed. To avoid 
 2. Open a pull request. The **Build** workflow runs the tests on Windows and Linux, starts the Docker image, and installs, modifies and removes the Windows setup.
 3. Merge it and push a tag such as `v2.3.0`. The workflow then makes a **draft** release with the server image, the installers and `release.json`, which lists them with their checksums.
 4. Sign the draft: download its `release.json`, run `packaging/sign-release.sh release.json <private key>`, and add `release.json.sig` to the draft.
-5. Look at the draft under **Releases** on GitHub, and choose **Publish release**. From then on every server with a token finds it, so this is the moment of the release.
+5. Look at the draft under **Releases** on GitHub, and choose **Publish release**. From then on every server finds it, so this is the moment of the release.
 
 ## The key for releases
 

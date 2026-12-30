@@ -12,6 +12,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - On Debian and Ubuntu the packages are now called `openfieldhub` and `openfieldhub-readers`. They replace the old ones, and the old command goes on working. If you use the readers, install both packages in the same step.
 - Update the server before the apps. An app of this version does not sync with an older server. Apps of version 2.3 to 2.5 keep syncing with the new server, but do not show where files come from.
 - Nothing is taken for granted about the files that you already have: they start as **Unverified**, and edited ones as **Community Draft**. The first start checks the signatures of GSDX and FDI packages that are in the library.
+- **The server now looks for new versions without a GitHub token**, and downloads the apps from GitHub to offer them. If it should not connect to GitHub, set `UPDATE_CHECK=off` in `.env`. The token of version 2.5 and before is no longer needed: remove `UPDATE_TOKEN` from `.env` and delete the token on GitHub.
 
 ### Added
 
@@ -32,6 +33,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - **Ratings in a catalogue.** Everyone with an account can give a file 1 to 5 stars. Everyone sees the average and the number of ratings. A rating does not change where a file comes from.
 - **Source of every device file**, as a tag with an icon and a name: **Internal Verified**, **Vendor Signed**, **Vendor, Unsigned**, **Community Draft**, **Unverified** and **Signature Broken**. It counts for one exact file, so an edited file never takes over the state of the one before. The user guide explains them under *Where a file comes from*.
 - Everyone who signs in can say where a file comes from, for one file or for all ticked devices. **Only administrators** can set, change or remove Internal Verified, on the web page and in the app.
+- **Releases are signed.** The program now contains the public key of its publisher, so servers and apps from this version on refuse an update that is not signed with it.
 - **Signatures of GSDX and FDI packages are checked.** An administrator confirms a signer once. From then on, unchanged packages of that signer are Vendor Signed. A package that was changed after signing is Signature Broken, and nobody can overrule that.
 - **What a file fits**, apart from its source: the bus revision and the firmware. What the file says itself is shown, and you can add the rest. That is marked as typed in.
 - A filter for the source, and a warning in projects that use files nobody has confirmed. The lists in downloaded zips have the source, the signature, the bus revision and the firmware.
@@ -45,6 +47,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - New installs of the app keep the library in a folder called `OpenFieldHub`. An existing folder stays in use under its old name.
 - The server sends files from the disk instead of reading them into memory first, so that many large downloads at once do not use up its memory.
 - The tag **Vendor file** is gone, because nobody had checked that. An older release of a file is now marked **Older release**.
+- New versions come from the public repository `PaddyArd/OpenFieldHub`. Servers that still have the old address in their settings find it as well.
 
 ### Fixed
 

@@ -13,28 +13,33 @@ public sealed record UpdateStart(string? Version);
 /// <summary>Problems with GitHub, in words for an administrator.</summary>
 public sealed class ReleaseException(string message) : DeviceRepoException(message);
 
-/// <summary>Reads the releases of the program. The repository is private, so this needs a token, and never shows it.</summary>
+/// <summary>Reads the releases of the program. The repository is public. Only a private fork needs a token, which is never shown.</summary>
 public sealed class Releases : IDisposable
 {
     public sealed record Release(ReleaseManifest Manifest, string? Notes, DateTimeOffset? PublishedAt, IReadOnlyDictionary<string, string> Addresses, byte[] Raw, byte[]? Signature);
     private const int Most = 1_000_000;
+    private const string Home = "PaddyArd/OpenFieldHub";
+    /// <summary>Where the releases were before 3.0. The settings of servers from that time name it, and the Update button keeps their settings.</summary>
+    private const string FormerHome = "PaddyArd/GSDRepo";
     private readonly HttpClient _http;
     private readonly string _repository;
 
     private readonly ReleaseKey _key;
-    private readonly AuthenticationHeaderValue? _token;
+    private AuthenticationHeaderValue? _token;
 
     public Releases(IConfiguration settings, ReleaseKey key)
     {
         _key = key;
-        _repository = settings["UPDATE_REPOSITORY"] is { Length: > 0 } r ? r : "PaddyArd/GSDRepo";
+        _repository = settings["UPDATE_REPOSITORY"] is { Length: > 0 } r && !r.Equals(FormerHome, StringComparison.OrdinalIgnoreCase) ? r : Home;
+        Looks = settings["UPDATE_CHECK"]?.Trim().ToLowerInvariant() is not ("off" or "false" or "no" or "0");
         // SendAsync follows redirects, because .NET would drop the token on every one of them.
         _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(10) }) { BaseAddress = new Uri((settings["UPDATE_API"] is { Length: > 0 } a ? a : "https://api.github.com").TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(60) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("openfieldhub");
         if (settings["UPDATE_TOKEN"]?.Trim() is { Length: > 0 } token) _token = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    public bool HasToken => _token is not null;
+    /// <summary>Whether the server may ask for new versions at all.</summary>
+    public bool Looks { get; }
     public void Dispose() => _http.Dispose();
 
     /// <summary>The newest release, or the one of a version. Drafts and previews are not found. Returns null if there is none.</summary>
@@ -129,10 +134,21 @@ public sealed class Releases : IDisposable
         catch (HttpRequestException) { throw new ReleaseException("GitHub cannot be reached from the server."); }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new ReleaseException("GitHub took too long to answer."); }
         var status = (int)response.StatusCode;
+        if (status == 401 && _token is { } refused)
+        {
+            // GitHub refuses a token that has expired even for what everyone may read. Servers from before 3.0 have one.
+            _token = null;
+            HttpResponseMessage? open = null;
+            try { open = await FollowAsync(new Uri(_http.BaseAddress!, address), accept, ct); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
+            finally { if (open is not { IsSuccessStatusCode: true }) _token = refused; }
+            if (open is { IsSuccessStatusCode: true }) { response.Dispose(); return open; }
+            open?.Dispose();
+        }
         if (status is 401 or 403 or 429 or >= 500)
         {
             response.Dispose();
-            throw new ReleaseException(status switch { 401 => "GitHub does not accept the token. It may have expired. Set a new UPDATE_TOKEN on the server.", 403 or 429 => "GitHub refused the request. The token may lack the right to read the repository's contents, or there were too many requests.", _ => $"GitHub has a problem ({status}). Try again later." });
+            throw new ReleaseException(status switch { 401 => "GitHub does not accept the token. It may have expired. Remove UPDATE_TOKEN from the settings on the server. Only a private copy of the program needs a new one.", 403 or 429 => "GitHub refused the request. There were probably too many from this network, so try again in an hour.", _ => $"GitHub has a problem ({status}). Try again later." });
         }
         return response;
     }
@@ -171,7 +187,7 @@ public sealed class Updates(Releases releases, IConfiguration settings, ILogger<
         _stopping = stoppingToken;
         await Task.Yield();
         TidyUp();
-        if (!releases.HasToken) return;
+        if (!releases.Looks) return;
         while (!stoppingToken.IsCancellationRequested)
         {
             await CheckAsync(stoppingToken);
@@ -182,12 +198,12 @@ public sealed class Updates(Releases releases, IConfiguration settings, ILogger<
     /// <summary>Asks GitHub for the newest version, and fetches the apps of this one if they are missing.</summary>
     public async Task CheckAsync(CancellationToken ct)
     {
-        if (!releases.HasToken) throw new DeviceRepoException("The server has no GitHub token, so it cannot look for new versions.");
+        if (!releases.Looks) throw new DeviceRepoException("Looking for new versions is turned off on this server.");
         await _checking.WaitAsync(ct);
         try
         {
             _latest = await releases.GetAsync(null, ct);
-            _problem = _latest is null ? "There is no release yet, or the token may not read the repository." : null;
+            _problem = _latest is null ? "There is no release yet." : null;
             _checkedAt = DateTimeOffset.UtcNow;
         }
         catch (ReleaseException ex) { _problem = ex.Message; log.LogWarning("Looking for a new version failed. {Reason}", ex.Message); }
@@ -257,7 +273,7 @@ public sealed class Updates(Releases releases, IConfiguration settings, ILogger<
         var taken = work?.Request is not null && helper?.Request?.Id == work.Request.Id;
         return new
         {
-            version = Security.Version, hasToken = releases.HasToken, checkedAt = _checkedAt, problem = _problem,
+            version = Security.Version, looks = releases.Looks, checkedAt = _checkedAt, problem = _problem,
             helper = IsThere(helper),
             latest = latest is null ? null : new { version = latest.Manifest.Version, notes = latest.Notes, publishedAt = latest.PublishedAt, newer, byHand = ByHand(latest.Manifest, helper), appsStop = latest.Manifest.MinimumProtocol > SyncClient.Protocol },
             work = work is null || taken ? null : new { version = work.Version, percent = work.Total == 0 ? 0 : (int)(work.Done * 100 / work.Total), error = work.Error, waiting = work.Request is not null },
