@@ -1,6 +1,6 @@
 ---
 title: Developer guide
-subtitle: OpenFieldHub 3.0
+subtitle: OpenFieldHub 3.1
 ---
 
 This guide explains how the software is built, so that you can change it. It assumes that you know C# and have read the [user guide](user-guide.md).

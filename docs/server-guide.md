@@ -1,6 +1,6 @@
 ---
 title: Server guide
-subtitle: OpenFieldHub 3.0
+subtitle: OpenFieldHub 3.1
 ---
 
 This guide is for the person who installs and looks after the server. The [user guide](user-guide.md) covers daily work with the web page and the apps.

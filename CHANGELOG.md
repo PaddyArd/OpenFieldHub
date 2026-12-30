@@ -6,13 +6,22 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+## 3.1.0, 30 December 2026
+
+### Before you update
+
+- Update the server before the apps. Nothing new is turned on by the update, and apps of version 3.0 keep syncing.
+- Change `SERVER_MODE` to `private-catalogue` or `SIGN_UP` to `approval` only after the update. Version 3.0.0 does not start with them.
+- Servers of version 2.x are updated by hand, as for 3.0.0. The server guide has the steps under *Update by hand*.
+- The Windows setup is not signed for Windows, so SmartScreen warns when you start it. Choose **More info**, then **Run anyway**.
+
 ### Added
 
 - **Catalogues as a source.** A workspace and the app can search a catalogue on another server and copy device files from it, with pictures and manuals. The new entry **Catalogues** in the menu does this. In a workspace, an administrator chooses the catalogues.
 - A copied file keeps a note of its address and checksum. A file that is Internal Verified in the catalogue is Unverified after it was copied, with a note.
 - `CATALOGUE_NETWORKS` allows a workspace to reach a catalogue in your own network. Without it, the server only connects to addresses on the internet. After an update with the Update button, fetch the new `docker-compose.yml` before you use it.
 - **You can approve people who sign up.** With `SIGN_UP=approval`, a new account waits under **Users** until an administrator approves or declines it. Until then nobody can sign in with it. People say who they are when they sign up, and those who used an email address get a mail when they are approved.
-- **Private catalogue.** With `SERVER_MODE=private-catalogue`, only people with an account can look at a catalogue, download from it and send files to it. Set it to `catalogue` to open it to everyone later. The accounts stay as they are.
+- **Private catalogue.** With `SERVER_MODE=private-catalogue`, only people with an account can look at a catalogue, download from it and send files to it. Set it to `catalogue` to open it to everyone later. The accounts stay as they are. A workspace that becomes a private catalogue keeps its projects unseen, and the apps do not sync with it. Both come back when it is a workspace again.
 - `PRIVACY_URL` puts a link to your privacy notice on the pages for signing up and signing in. After an update with the Update button, fetch the new `docker-compose.yml` before you use it.
 
 ### Changed
