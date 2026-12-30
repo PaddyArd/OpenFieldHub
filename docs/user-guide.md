@@ -172,7 +172,8 @@ A device has one section for each variant and language. The languages of a GSD f
 | Correct vendor, model or device type | **Edit details**. The file itself does not change. |
 | Write down experience with the device | **Write notes** or **Edit notes** under the files. See [Notes](#notes). |
 | Add a picture | Drop it on **Pictures**, or use the buttons there to choose a file or link one on the web |
-| Add a manual | Drop it on **Manuals and documents**, or use the buttons there to choose a file or link one on the web |
+| Add a manual | Drop it on **Manuals and documents**, or use the button there to choose a file |
+| Add a web page | Choose **Add a link** under **Links**. See [Links](#links). |
 
 ## Where a file comes from
 
@@ -233,7 +234,7 @@ If you and someone else change the same notes while you are offline, the next sy
 
 ## Manuals and documents
 
-Attach the manual, the commissioning notes or a wiring drawing to the device it belongs to. A document can be any type of file up to 64 MB, or a link to a page on the web. Browse finds a device by the title of its manual too, and the filter **Has a manual** lists the devices that have one.
+Attach the manual, the commissioning notes or a wiring drawing to the device it belongs to. A document can be any type of file up to 64 MB. The library finds a device by the title of its manual too, and the filter **Has a manual or link** lists the devices that have either.
 
 Click a document to read it:
 
@@ -248,6 +249,14 @@ Click a document to read it:
 To always use your system's programs in the app, set **Open with** under **Settings** to **The programs that the system uses**. **Open outside** does so for one document.
 
 A Markdown file is shown as text and tables only. Pictures and scripts inside it are not loaded, because anyone can upload a file.
+
+## Links
+
+**Links** on the page of a device holds addresses on the web: the vendor's page, a manual or a download. Choose **Add a link**, enter the address and give it a title. A link opens in the browser.
+
+Use a link when the vendor does not allow others to pass on a manual. Nothing is copied from the page, so a link needs the internet and stops working if the vendor moves the page.
+
+To change the title of a link, add the same address again with the new title. Search finds a device by the title of a link too.
 
 ## Edit a file
 

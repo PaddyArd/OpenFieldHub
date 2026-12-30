@@ -1,7 +1,7 @@
 import { h, fill, icon, button, get, api, dialog, field, date, plural, toast } from './ui.js';
 import { refresh, state } from './main.js';
 
-const kinds = { device: 'Device', revision: 'Revision', picture: 'Picture', document: 'Manual or document', project: 'Project', version: 'Project version', file: 'Device file' };
+const kinds = { device: 'Device', revision: 'Revision', picture: 'Picture', document: 'Document or link', project: 'Project', version: 'Project version', file: 'Device file' };
 const left = until => { const days = Math.ceil((new Date(until) - Date.now()) / 864e5); return days > 1 ? `${days} days` : days === 1 ? 'Less than a day' : 'Soon'; };
 
 /** What was deleted: one's own deletions, and for administrators everything. */

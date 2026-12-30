@@ -5,7 +5,7 @@ import { downloadRevision } from './device.js';
 import { trustBadge, trustLabel, setTrust } from './trust.js';
 
 const groups = [['format', 'File type', 'formats'], ['vendor', 'Vendor', 'vendors'], ['category', 'Device type', 'categories'], ['network', 'Network', 'networks'], ['language', 'Language', 'languages'], ['trust', 'Source', 'trust']];
-const flags = [['conflicts', 'Has a conflict', 'conflicts'], ['modified', 'Edited here', 'modified'], ['picture', 'Has a picture', 'withPicture'], ['document', 'Has a manual', 'withDocument']];
+const flags = [['conflicts', 'Has a conflict', 'conflicts'], ['modified', 'Edited here', 'modified'], ['picture', 'Has a picture', 'withPicture'], ['document', 'Has a manual or link', 'withDocument']];
 const picked = new Map();
 const PAGE = 200;
 
@@ -103,7 +103,7 @@ export async function browse(params) {
       block([['Vendor', d.vendor, 'wide'], ['Model', d.model, 'wide'], ['Ident number', d.ident, 'mono'], ['Format', pill(d.format)], ['Device type', d.category], ['Network', d.network], data.device.notes && ['Notes', h('span', { class: 'pre' }, data.device.notes), 'wide']]),
       h('h3', null, plural(files.length, 'current file')), files.map(({ l, r }) => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'mono pre' }, r.fileName), h('div', { class: 'small muted' }, [language(l.language), r.vendorRevision, plural(l.revisions.length, 'revision')].filter(Boolean).join(', ')), trustBadge(data.trust[r.id].state)),
         iconButton('Download ' + r.fileName, 'download', () => downloadRevision(r, data)))),
-      data.documents.length > 0 && [h('h3', null, 'Manuals and documents'), data.documents.map(a => h('div', null, a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.caption ?? a.url) : h('a', { href: '#/read/' + a.id }, a.caption ?? a.fileName)))],
+      [['Manuals and documents', data.documents.filter(a => !a.url)], ['Links', data.documents.filter(a => a.url)]].map(([title, list]) => list.length > 0 && [h('h3', null, title), list.map(a => h('div', null, a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.caption ?? a.url) : h('a', { href: '#/read/' + a.id }, a.caption ?? a.fileName)))]),
       h('div', { class: 'row' }, h('a', { class: 'button', href: '#/device/' + d.id }, icon('open'), 'Open device'), state.projects && button('Add to project', () => addToProject({ deviceIds: [d.id] }), { icon: 'project' })));
   }
 

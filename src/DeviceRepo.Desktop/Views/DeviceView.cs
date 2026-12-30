@@ -39,7 +39,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
 
         var current = lines.Count == 0 ? null : lines[0].Revisions.First(r => r.Id == lines[0].CurrentId);
         var left = Col(14, [.. lines.Select(l => (Control)Line(l, compare)), NotesPanel(d)]);
-        var right = Col(14, PicturePanel(pictures, current), DocumentPanel(documents),
+        var right = Col(14, PicturePanel(pictures, current), DocumentPanel([.. documents.Where(a => a.Url is null)]), LinkPanel([.. documents.Where(a => a.Url is not null)]),
             current is not { Properties.Count: > 0 } ? null : Panel(Text("From the file", "h2"), Properties(current), 14));
         Content = Page(head, block, new TwoColumns(left, right));
     }
@@ -178,19 +178,20 @@ internal sealed class DeviceView : UserControl, IRefreshable
         return button;
     }
 
-    private Control DocumentPanel(List<Attachment> documents)
+    /// <summary>Rows for documents or links, or the hint if there are none. A link is a document with an address in place of a file.</summary>
+    private StackPanel Rows(List<Attachment> documents, string none)
     {
         var rows = new StackPanel();
         foreach (var a in documents)
         {
-            var name = Ui.Button(a.Caption ?? (a.Url is null ? a.FileName : a.Url), () => _main.OpenDocument(a), null, "link"); name.HorizontalAlignment = HorizontalAlignment.Left;
+            var name = Ui.Button(a.Caption ?? a.Url ?? a.FileName, () => _main.OpenDocument(a), null, "link"); name.HorizontalAlignment = HorizontalAlignment.Left;
             ((TextBlock)name.Content!).TextWrapping = TextWrapping.Wrap;
             var facts = Wrap(Text(a.Url is null ? Join("  ·  ", a.Caption is null ? null : a.FileName, Size(a.Size)) : "Link to " + new Uri(a.Url).Host, "muted small", true), a.Sha256 is null ? null : Here(a.Sha256));
             var remove = Ui.Button(null, async () =>
             {
-                if (!await Dialogs.Confirm(this, "Remove this document?", $"{a.Caption ?? a.FileName} will leave this device here{(_main.State.HasServer ? " and, after a sync, everywhere else" : "")}.{InBin}", "Remove")) return;
+                if (!await Dialogs.Confirm(this, a.Url is null ? "Remove this document?" : "Remove this link?", $"{a.Caption ?? a.Url ?? a.FileName} will leave this device here{(_main.State.HasServer ? " and, after a sync, everywhere else" : "")}.{InBin}", "Remove")) return;
                 Repo.DeleteAttachment(a.Id, _main.State.Author); Refresh();
-            }, "close", "plain", "Remove " + (a.Caption ?? a.FileName));
+            }, "close", "plain", "Remove " + (a.Caption ?? a.Url ?? a.FileName));
             // The buttons stay at the right even though the column is narrow.
             var line = new Grid { ColumnDefinitions = new("*,Auto"), Children = { Lead(Icon(a.Url is null ? "document" : "link"), Col(1, name, facts)), Row(0, a.Sha256 is null ? null : Ui.Button(null, () => Dialogs.SaveAttachment(_main, a), "export", "plain", "Save " + a.FileName), remove) } };
             Grid.SetColumn(line.Children[1], 1);
@@ -198,7 +199,12 @@ internal sealed class DeviceView : UserControl, IRefreshable
             row[!Border.BorderBrushProperty] = Resource("Line");
             rows.Children.Add(row);
         }
-        if (documents.Count == 0) { var hint = Text("Drop a manual or another supporting file here.", "muted small", true); hint.Margin = new Thickness(14, 12); rows.Children.Add(hint); }
+        if (documents.Count == 0) { var hint = Text(none, "muted small", true); hint.Margin = new Thickness(14, 12); rows.Children.Add(hint); }
+        return rows;
+    }
+
+    private Control DocumentPanel(List<Attachment> documents)
+    {
         async Task Take(List<InputFile> files)
         {
             if (files.Count == 1)
@@ -209,13 +215,15 @@ internal sealed class DeviceView : UserControl, IRefreshable
             else foreach (var f in files) Repo.AddDocument(_id, f.Name, f.Data, null, _main.State.Author);
             Refresh();
         }
-        return AcceptFiles(Panel(Head(Text("Manuals and documents", "h2"), Ui.Button(null, async () => await Take(await OpenFiles(this, "Documents", true)), "add", "plain", "Add a document"), Ui.Button(null, LinkDocument, "link", "plain", "Link a document on the web")), rows), Take);
+        return AcceptFiles(Panel(Head(Text("Manuals and documents", "h2"), Ui.Button(null, async () => await Take(await OpenFiles(this, "Documents", true)), "add", "plain", "Add a document")), Rows(documents, "Drop a manual or another supporting file here.")), Take);
     }
 
-    private async Task LinkDocument()
+    private Border LinkPanel(List<Attachment> links) => Panel(Head(Text("Links", "h2"), Ui.Button(null, AddLink, "add", "plain", "Add a link")), Rows(links, "Add the vendor's page, a manual on the web or a download."));
+
+    private async Task AddLink()
     {
         TextBox url = Input(hint: "https://"), title = Input();
-        if (await Dialogs.Form(this, "Link a document", Col(12, Field("Web address", url), Field("Title, for example \"User manual, English\"", title)), "Link", () => Repo.LinkDocument(_id, url.Text ?? "", title.Text, _main.State.Author))) Refresh();
+        if (await Dialogs.Form(this, "Add a link", Col(12, Field("Web address", url), Field("Title, for example \"Vendor page\" or \"User manual, English\"", title)), "Add", () => Repo.LinkDocument(_id, url.Text ?? "", title.Text, _main.State.Author))) Refresh();
     }
 
     private Border NotesPanel(Device d) => Panel(Head(Text("Notes", "h2"), Ui.Button(d.Notes is null ? "Write notes" : "Edit notes", () => EditNotes(d), "edit")),

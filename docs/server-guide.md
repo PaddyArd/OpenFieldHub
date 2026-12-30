@@ -78,7 +78,7 @@ A server is one of two kinds. It is the same program, and `SERVER_MODE` in `.env
 
 A workspace is for a team that works together. A catalogue is for giving device files to many people. Someone who signs in to a catalogue without being an administrator sees the same as everyone else, and can also send files and rate them. To have both, run two servers, each with its own library.
 
-Everyone who can reach a catalogue can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page is the safer way to offer a manual.
+Everyone who can reach a catalogue can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page, under **Links** on the page of the device, is the safer way to offer a manual.
 
 To change the kind of a server, make a [backup](#back-up-and-restore), set `SERVER_MODE` and run `docker compose up -d`. After an update with the Update button, fetch the new version of the repository first, because an older `docker-compose.yml` does not pass the setting on. The audit trail records the change.
 

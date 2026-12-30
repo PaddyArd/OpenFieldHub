@@ -185,13 +185,13 @@ internal sealed class BrowseView : UserControl, IRefreshable
         }
         var states = Col(0,
             Option("Has a conflict", facets.Conflicts, _query.ConflictsOnly, on => Change(_query with { ConflictsOnly = on })), Option("Edited here", facets.Modified, _query.ModifiedOnly, on => Change(_query with { ModifiedOnly = on })),
-            Option("Has a picture", facets.WithPicture, _query.WithPicture, on => Change(_query with { WithPicture = on })), Option("Has a manual", facets.WithDocument, _query.WithDocument, on => Change(_query with { WithDocument = on })),
+            Option("Has a picture", facets.WithPicture, _query.WithPicture, on => Change(_query with { WithPicture = on })), Option("Has a manual or link", facets.WithDocument, _query.WithDocument, on => Change(_query with { WithDocument = on })),
             _main.State.ChoosesOffline ? Option("Kept offline", facets.Offline, _query.OfflineOnly, on => Change(_query with { OfflineOnly = on })) : null, _main.State.RestoresAnything ? Option("Deleted", null, _query.DeletedOnly, on => Change(_query with { DeletedOnly = on })) : null);
         _filters.Children.Add(Section("State", states, true));
         if (_query.ConflictsOnly) Chip("Has a conflict", () => Change(_query with { ConflictsOnly = false }));
         if (_query.ModifiedOnly) Chip("Edited here", () => Change(_query with { ModifiedOnly = false }));
         if (_query.WithPicture) Chip("Has a picture", () => Change(_query with { WithPicture = false }));
-        if (_query.WithDocument) Chip("Has a manual", () => Change(_query with { WithDocument = false }));
+        if (_query.WithDocument) Chip("Has a manual or link", () => Change(_query with { WithDocument = false }));
         if (_query.OfflineOnly) Chip("Kept offline", () => Change(_query with { OfflineOnly = false }));
         if (_query.DeletedOnly) Chip("Deleted", () => Change(_query with { DeletedOnly = false }));
         if (_chips.Children.Count > 1) _chips.Children.Add(Ui.Button("Clear all", ClearAll, null, "link"));
@@ -266,8 +266,14 @@ internal sealed class BrowseView : UserControl, IRefreshable
         }).ToArray();
         var column = Col(12, Head(Text(Name(d), "h2", true), Ui.Button(null, () => { _selected = null; _grid.SelectedItem = null; Fit(); }, "close", "plain", "Close")), picture is null ? null : Picture(_main.Pictures, picture, 110),
             Block(2, [("Vendor", d.Vendor, "wide"), ("Model", d.Model, "wide"), ("Ident number", d.Ident, "mono"), ("Format", d.Format, "format"), ("Device type", d.Category, ""), ("Network", d.Network, ""), .. d.Notes is null ? Array.Empty<(string, string?, string)>() : [("Notes", d.Notes, "wide")]]),
-            Text(Plural(lines.Count, "current file"), "h2"), Col(8, rows), documents.Count == 0 ? null : Text("Manuals and documents", "h2"), documents.Count == 0 ? null : Col(4, [.. documents.Select(a => { var b = Ui.Button(a.Caption ?? (a.Url is null ? a.FileName : a.Url), () => _main.OpenDocument(a), null, "link"); b.HorizontalAlignment = HorizontalAlignment.Left; return b; })]), Wrap(Ui.Button("Open device", OpenSelected, "open"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [d.Id], []), "project"), _main.State.ChoosesOffline ? Ui.Button(_main.State.Repository.GetOffline(d.Id) is null ? "Keep offline" : "Kept offline", () => Dialogs.KeepOffline(_main, [d.Id], Name(d)), "offline") : null));
+            Text(Plural(lines.Count, "current file"), "h2"), Col(8, rows), Attached("Manuals and documents", documents.Where(a => a.Url is null)), Attached("Links", documents.Where(a => a.Url is not null)), Wrap(Ui.Button("Open device", OpenSelected, "open"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [d.Id], []), "project"), _main.State.ChoosesOffline ? Ui.Button(_main.State.Repository.GetOffline(d.Id) is null ? "Keep offline" : "Kept offline", () => Dialogs.KeepOffline(_main, [d.Id], Name(d)), "offline") : null));
         column.Margin = new Thickness(14);
         _detail.Child = new ScrollViewer { Content = column };
+
+        Control? Attached(string title, IEnumerable<Attachment> list)
+        {
+            var names = list.Select(a => { var b = Ui.Button(a.Caption ?? a.Url ?? a.FileName, () => _main.OpenDocument(a), null, "link"); b.HorizontalAlignment = HorizontalAlignment.Left; return (Control)b; }).ToArray();
+            return names.Length == 0 ? null : Col(12, Text(title, "h2"), Col(4, names));
+        }
     }
 }
