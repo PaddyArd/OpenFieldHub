@@ -4,7 +4,7 @@
 
 Please do not open an issue or a discussion for a security problem, because everyone can read those.
 
-Use GitHub's private form instead: [**Report a vulnerability**](https://github.com/PaddyArd/OpenFieldHub/security/advisories/new). Only the maintainers and you can read the report. You need a GitHub account.
+Use GitHub's private form instead: [**Report a vulnerability**](https://github.com/TheLooneyLab/OpenFieldHub/security/advisories/new). Only the maintainers and you can read the report. You need a GitHub account.
 
 Say what someone could do with it, how to repeat it, and which version and which part it is about: the server, the web page, or the app for Windows or Linux. Leave out passwords, customer data and files from vendors.
 

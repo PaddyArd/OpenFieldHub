@@ -243,15 +243,16 @@ public sealed class UpdateServerTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, now.GetProperty("problem").ValueKind);
     }
 
-    /// <summary>The containers of 2.x have the old address in their settings, and the Update button keeps those.</summary>
+    /// <summary>Containers of earlier versions can have an old address in their settings, and the Update button keeps those.</summary>
     [Theory]
     [InlineData("")]
     [InlineData("PaddyArd/GSDRepo")]
     [InlineData("paddyard/gsdrepo")]
-    public async Task The_address_from_before_3_0_leads_to_the_new_repository(string setting)
+    [InlineData("PaddyArd/OpenFieldHub")]
+    public async Task A_former_address_leads_to_the_repository_of_today(string setting)
     {
         _releases["8.1.0"] = [("server", Some(10))];
-        _gitHub.MapGet("/repos/PaddyArd/OpenFieldHub/releases/latest", (HttpContext http) => Release(http, "8.1.0"));
+        _gitHub.MapGet("/repos/TheLooneyLab/OpenFieldHub/releases/latest", (HttpContext http) => Release(http, "8.1.0"));
         using var releases = new DeviceRepo.Server.Releases(Settings(setting), ReleaseKey.None);
         Assert.Equal("8.1.0", (await releases.GetAsync(null, default))?.Manifest.Version);
     }

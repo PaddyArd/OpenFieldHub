@@ -6,6 +6,10 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Changed
+
+- The program's repository is now `TheLooneyLab/OpenFieldHub` on GitHub. Servers of version 3.0 and later find new versions there without a change, because GitHub leads them on from the old address.
+
 ### Fixed
 
 - **After an update, browsers load the new web page at once.** A service in front of the server, such as Cloudflare, can tell browsers to keep the old one for hours. After the update to 3.1.0, the page for signing up could then lack the field "Who are you?" and refuse every account. Ctrl+F5 helps until the server has this version.

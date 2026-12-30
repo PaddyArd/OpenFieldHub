@@ -36,7 +36,7 @@ If you add a library or a font, or move to a new major version of one, add its l
 
 ## Report a problem
 
-Choose a form under [New issue](https://github.com/PaddyArd/OpenFieldHub/issues/new/choose). There is one for problems, one for device files that are read wrongly, and one for ideas. Ask questions under [Discussions](https://github.com/PaddyArd/OpenFieldHub/discussions).
+Choose a form under [New issue](https://github.com/TheLooneyLab/OpenFieldHub/issues/new/choose). There is one for problems, one for device files that are read wrongly, and one for ideas. Ask questions under [Discussions](https://github.com/TheLooneyLab/OpenFieldHub/discussions).
 
 Attach a device file only if its vendor allows that. Remove passwords, customer names and server addresses from what you post.
 

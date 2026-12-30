@@ -56,7 +56,7 @@ Changes to files in `wwwroot` need a rebuild of the server project, because the 
 | `PUBLIC_HTTPS_PORT` | Server | The HTTPS port that people use, if Docker maps it to another. Only for the address on the Connection page. |
 | `MAX_UPLOAD_MB` | Server | Largest request, 512 by default. |
 | `UPDATE_CHECK` | Server | `off` stops looking for releases. |
-| `UPDATE_REPOSITORY`, `UPDATE_TOKEN`, `UPDATE_API` | Server | Where releases come from. For forks, private forks and tests. `PaddyArd/GSDRepo`, the address from before 3.0, stands for the one of today, because servers that are updated with the button keep their settings. |
+| `UPDATE_REPOSITORY`, `UPDATE_TOKEN`, `UPDATE_API` | Server | Where releases come from. For forks, private forks and tests. The former addresses `PaddyArd/GSDRepo` and `PaddyArd/OpenFieldHub` stand for the one of today, because servers that are updated with the button keep their settings. |
 | `DOWNLOADS_DIR`, `BACKUPS_DIR` | Server, helper | Folders for the exchange between the two, in `DATA_DIR` by default. |
 | `SNAPSHOTS_DIR`, `SNAPSHOT_TIME`, `SNAPSHOT_KEEP` | Snapshots | Where they go, when, and how many. The folder is `snapshots` in `DATA_DIR` by default. |
 | `SNAPSHOT_RETRY_MINUTES` | Snapshots | Time until a failed snapshot is tried again, 60 by default. For tests. |
