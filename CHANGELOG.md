@@ -27,6 +27,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - People who signed up with an email address can choose a new password themselves when they forget it.
 - **Source of every device file**, as a tag with an icon and a name: **Internal Verified**, **Vendor Signed**, **Vendor, Unsigned**, **Community Draft**, **Unverified** and **Signature Broken**. It counts for one exact file, so an edited file never takes over the state of the one before. The user guide explains them under *Where a file comes from*.
 - Everyone who signs in can say where a file comes from, for one file or for all ticked devices. **Only administrators** can set, change or remove Internal Verified, on the web page and in the app.
+- **Releases are signed.** The program now contains the public key of its publisher, so servers and apps from this version on refuse an update that is not signed with it.
 - **Signatures of GSDX and FDI packages are checked.** An administrator confirms a signer once. From then on, unchanged packages of that signer are Vendor Signed. A package that was changed after signing is Signature Broken, and nobody can overrule that.
 - **What a file fits**, apart from its source: the bus revision and the firmware. What the file says itself is shown, and you can add the rest. That is marked as typed in.
 - A filter for the source, and a warning in projects that use files nobody has confirmed. The lists in downloaded zips have the source, the signature, the bus revision and the firmware.
