@@ -69,11 +69,12 @@ A server is one of two kinds. It is the same program, and `SERVER_MODE` in `.env
 | Search, view, compare and download device files, pictures and manuals | Users, and visitors [if turned on](#without-signing-in) | Everyone, always |
 | Add, edit, delete and restore them | Users | Administrators |
 | Say where a file comes from and what it fits | Users. Internal Verified only administrators | Administrators |
+| [Send files and suggestions, and rate files](#files-that-people-send) | Nobody | Users |
 | Notes, and who added or changed something | Users | Administrators |
 | Projects, the PROFIBUS link builder and the apps | Users | Nobody |
 | Users, settings, audit trail and updates | Administrators | Administrators |
 
-A workspace is for a team that works together. A catalogue is for giving device files to many people. Someone who signs in to a catalogue without being an administrator sees the same as everyone else. To have both, run two servers, each with its own library.
+A workspace is for a team that works together. A catalogue is for giving device files to many people. Someone who signs in to a catalogue without being an administrator sees the same as everyone else, and can also send files and rate them. To have both, run two servers, each with its own library.
 
 Everyone who can reach a catalogue can download everything in it. Vendors often do not allow others to pass on their manuals and files, so check that first. A link to the vendor's page is the safer way to offer a manual.
 
@@ -127,6 +128,22 @@ files.example.com {
 ```
 
 **Docker Desktop** hides the addresses of the visitors, so they would all share one limit. Run a public catalogue on Linux.
+
+## Files that people send
+
+Everyone with an account in a catalogue can send device files under **Submit files**, or suggest something in words, with a link if they have one. Nothing of it is in the library until an administrator approves it.
+
+Administrators find what waits under **Submissions**. A red dot in the menu shows that there is something. For each file, the page shows what the server read from it, whether its signature is intact, and where the person says it comes from.
+
+1. Choose **Download** and look at the file. It comes from a stranger, so check it before you open it in another program.
+2. Check that you may pass it on.
+3. Choose **Approve** or **Decline**. You can write an answer, which the person sees on their page.
+
+An approved file joins the device it belongs to, or makes a new one. It has the source that the person chose: Vendor, Unsigned, Community Draft or Unverified. **Approving does not make a file Internal Verified.** Set that yourself on the page of the device. A declined file is deleted at once and cannot be restored.
+
+One file can have up to 32 MB. One person can have 20 submissions waiting, and 500 can wait in all. Zip files, manuals and pictures are refused. Answers are kept for a year. If you remove a user, their submissions and ratings go too, but the files that were approved stay.
+
+**Ratings** are 1 to 5 stars for one exact file, one from each person. Everyone sees the average and the number of ratings, but not who gave them. A new revision starts without any. Many stars do not mean that a file is genuine or right for a machine.
 
 These limits help against single misbehaving visitors. They do not stop a flood from many computers at once. For that, use a provider or a proxy service that filters the traffic.
 
@@ -235,7 +252,7 @@ After 10 wrong passwords for one name from one address, the server refuses that 
 
 People can make their own accounts, with an email address that they confirm or with their account at Google, Microsoft or GitHub. This is off until you set `SIGN_UP=on`.
 
-- In a **catalogue**, someone who signs up sees the same as a visitor and cannot change anything.
+- In a **catalogue**, someone who signs up sees the same as a visitor. They can [send files and rate them](#files-that-people-send), but not change the library.
 - In a **workspace**, everyone who signs up can see all device files, notes and shared projects at once, and can change and delete device files. Only turn it on if everyone who can reach the server may do that.
 
 Nobody who signs up is an administrator. New accounts are in the audit trail, and **Users** shows how each person signed up. **Block** also counts for the other services. The name of a removed user cannot be chosen again.

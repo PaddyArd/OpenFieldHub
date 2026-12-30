@@ -5,12 +5,13 @@ import { exportDialog } from './browse.js';
 import { markdown } from './reader.js';
 import { editNotes } from './notes.js';
 import { trustBadge, trustDetails, setTrust, setCompatibility } from './trust.js';
+import { rating } from './submissions.js';
 
 const origin = r => r.origin === 'modified' ? h('span', { class: 'tag' }, 'Edited') : r.historical && h('span', { class: 'tag' }, 'Older release');
 
 export async function device(params, id) {
   const detail = await get('/devices/' + id);
-  const { device: d, lines, pictures, documents, notes, trust } = detail;
+  const { device: d, lines, pictures, documents, notes, trust, ratings } = detail;
   const { edits, projects } = state;
   const zone = (el, take) => edits ? dropZone(el, take) : el;
   if (params.has('view')) return fileView(d, lines, params);
@@ -25,7 +26,7 @@ export async function device(params, id) {
     l.revisions.map(r => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
       h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.disabled = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
         r.id === l.currentId && !l.conflict && h('span', { class: 'tag current' }, 'Current'), l.conflict && l.headIds.includes(r.id) && h('span', { class: 'tag bad' }, 'Choose'), origin(r), trustBadge(trust[r.id].state)),
-        h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id])),
+        h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id]), rating(r, ratings[r.id])),
       h('div', { class: 'acts' }, edits && l.conflict && l.headIds.includes(r.id) && button('Keep this one', async () => { await api('POST', `/revisions/${r.id}/resolve`, {}); refresh(); }, { kind: 'primary' }),
         r.isText && button('View', () => navigate(`device/${id}?view=${r.id}`), { kind: 'plain' }), edits && r.isText && button('Edit', () => navigate(`device/${id}?view=${r.id}&edit=1`), { kind: 'plain' }),
         edits && button('Source', async () => { if (await setTrust({ revisionIds: [r.id] }, trust[r.id].state, trust[r.id].note)) refresh(); }, { kind: 'plain', title: 'Say where this file comes from' }), edits && button('Fits', async () => { if (await setCompatibility(r, trust[r.id])) refresh(); }, { kind: 'plain', title: 'Enter the bus revision and firmware that this file is for' }),

@@ -24,6 +24,12 @@ internal static class Access
     private sealed record CatalogueLevel(Level? Level);
     public static T InCatalogue<T>(this T route, Level level) where T : IEndpointConventionBuilder => route.WithMetadata(new CatalogueLevel(level));
     public static T NotInCatalogue<T>(this T route) where T : IEndpointConventionBuilder => route.WithMetadata(new CatalogueLevel(null));
+    /// <summary>For what only a catalogue has. In a workspace nobody may use it.</summary>
+    private sealed class ClosedInWorkspace;
+    public static T OnlyInCatalogue<T>(this T route, Level level) where T : IEndpointConventionBuilder => route.WithMetadata(new CatalogueLevel(level), new ClosedInWorkspace());
+
+    /// <summary>How much people who are not administrators may send to this address of a catalogue, if that is more than usual.</summary>
+    public sealed record Accepts(long Bytes);
 
     /// <summary>
     /// The mark sits on the address itself, so it holds however someone writes it. Null means that nobody may use it. What everyone who is
@@ -32,7 +38,7 @@ internal static class Access
     public static Level? Of(Endpoint? endpoint, bool isCatalogue)
     {
         var level = endpoint?.Metadata.OfType<object>().LastOrDefault(m => m is Level) as Level? ?? Level.User;
-        if (!isCatalogue) return level;
+        if (!isCatalogue) return endpoint?.Metadata.GetMetadata<ClosedInWorkspace>() is null ? level : null;
         return endpoint?.Metadata.GetMetadata<CatalogueLevel>() is { } mark ? mark.Level : level == Level.User ? null : level;
     }
 
@@ -70,7 +76,7 @@ internal static class Access
 
     public static DeviceDetail ForVisitor(DeviceDetail d) => new(ForVisitor(d.Device), [.. d.Lines.Select(l => l with { Revisions = [.. l.Revisions.Select(ForVisitor)] })], [.. d.Pictures.Select(ForVisitor)], [.. d.Documents.Where(a => !Identity.IsNotes(a.Id)).Select(ForVisitor)])
     {
-        Trust = d.Trust.ToDictionary(t => t.Key, t => ForVisitor(t.Value)),
+        Trust = d.Trust.ToDictionary(t => t.Key, t => ForVisitor(t.Value)), Ratings = d.Ratings,
     };
 
     /// <summary>What is known about a file, but not who said it, nor their reason, which can name people.</summary>

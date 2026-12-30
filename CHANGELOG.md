@@ -26,6 +26,8 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 - `TRUSTED_PROXY` names the reverse proxies in front of the server, so that limits and the log use the address of the person and not the one of the proxy.
 - **People can make their own accounts**, if you turn it on: with an email address that they confirm, or with Google, Microsoft or GitHub. It is off by default. The server guide describes it under *Let people sign up*.
 - People who signed up with an email address can choose a new password themselves when they forget it.
+- **People can send device files and suggestions to a catalogue.** An administrator approves or declines them on the new page **Submissions**. Until then nobody else sees them. The server guide describes it under *Files that people send*.
+- **Ratings in a catalogue.** Everyone with an account can give a file 1 to 5 stars. Everyone sees the average and the number of ratings. A rating does not change where a file comes from.
 - **Source of every device file**, as a tag with an icon and a name: **Internal Verified**, **Vendor Signed**, **Vendor, Unsigned**, **Community Draft**, **Unverified** and **Signature Broken**. It counts for one exact file, so an edited file never takes over the state of the one before. The user guide explains them under *Where a file comes from*.
 - Everyone who signs in can say where a file comes from, for one file or for all ticked devices. **Only administrators** can set, change or remove Internal Verified, on the web page and in the app.
 - **Releases are signed.** The program now contains the public key of its publisher, so servers and apps from this version on refuse an update that is not signed with it.
