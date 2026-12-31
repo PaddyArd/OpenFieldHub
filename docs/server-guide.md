@@ -34,7 +34,8 @@ Settings are in `.env`. Run `docker compose up -d` after a change.
 |:-----------------|:----------|:------------------------------------------------|
 | `ADMIN_USERNAME` | `admin` | Name of the first administrator. |
 | `ADMIN_PASSWORD` | none | Password of the first administrator. Only used while there are no users. Changing it later has no effect. |
-| `SERVER_MODE` | `workspace` | `workspace`, `catalogue` or `private-catalogue`. See [Workspace or catalogue](#workspace-or-catalogue). |
+| `SERVER_MODE` | `workspace` | `workspace`, `catalogue`, `private-catalogue` or `demo`. See [Workspace or catalogue](#workspace-or-catalogue) and [Run a demo](#run-a-demo). |
+| `DEMO_MINUTES` | `120` | Demo only: after how many minutes a visitor's changes are deleted. At most 1440. |
 | `PORT` | `18080` | Port for HTTP on the server computer. |
 | `HTTPS_PORT` | `18443` | Port for HTTPS on the server computer. |
 | `MAX_UPLOAD_MB` | `512` | Largest upload in one go. A single file can be 64 MB at most. |
@@ -150,6 +151,45 @@ files.example.com {
 ```
 
 **Docker Desktop** hides the addresses of the visitors, so they would all share one limit. Run a public catalogue on Linux.
+
+## Run a demo
+
+A demo lets anyone try the web page without an account. Its vendor and devices are made up, and each file says so. It never holds your own device files.
+
+- **Everyone looks at the same library until they change something.** Then they get a copy of their own, which only their browser can open. Nobody sees what others write.
+- A copy is deleted after two hours, or a few minutes after the visitor chooses **Start again**. A restart of the server deletes all of them.
+- **Visitors can** edit, compare, download, delete and restore device files, write notes, and make projects and versions.
+- **Visitors cannot** upload files, pictures or manuals, add links, share projects, sign in, or connect the app. There is no administrator either.
+- One copy takes up to 200 changes of 64 KB. There are at most 200 copies at a time, and 20 for one address. After that, new visitors can only look around. `VISITOR_REQUESTS` and `VISITOR_DOWNLOADS` count for everyone.
+
+Run it beside your real server with its own file, which needs no `.env`:
+
+```
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+It keeps everything in memory, so nothing that visitors write reaches the disk or a backup. It listens on port 18090 of the server computer only, for a reverse proxy. Give it an address of its own, such as `demo.example.com`, so that browsers keep it apart from your real server. With Caddy:
+
+```
+demo.example.com {
+	reverse_proxy 127.0.0.1:18090 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+```
+
+These settings can be in front of the command or in `.env`:
+
+| Setting | Default | Meaning |
+|:-----------------|:----------|:------------------------------------------------|
+| `DEMO_PORT` | `18090` | Port on the server computer. |
+| `DEMO_MINUTES` | `120` | After how many minutes a visitor's changes are deleted. |
+| `DEMO_PRIVACY_URL` | none | Address of your privacy notice, which the page then links to. |
+| `DEMO_TRUSTED_PROXY` | `172.31.250.1` | Address of the reverse proxy as the demo sees it. The default is right for one on the same computer. |
+
+Say in your privacy notice that a demo sets one cookie, `__Secure-devicerepo-demo`, when someone changes something, and that it holds the copy and the visitor's IP address until the copy is deleted.
+
+A demo does not start in a folder that has a real library. To update it, fetch the new version of the repository and run the command again. The Update button does not update it.
 
 ## Files that people send
 

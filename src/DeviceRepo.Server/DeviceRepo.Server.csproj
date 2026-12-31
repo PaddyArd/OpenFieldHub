@@ -13,6 +13,8 @@
   <ItemGroup>
     <!-- So that the page is also there when started from the build folder. -->
     <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The made-up devices of a demo. -->
+    <EmbeddedResource Include="DemoFiles\**" LogicalName="demo/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

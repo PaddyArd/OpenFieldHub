@@ -1,0 +1,45 @@
+; DEMO FILE - NOT A REAL DEVICE. Made up for the OpenFieldHub demo. Do not use it in an engineering tool.
+[FileInfo]
+FileName=DEMO_Encoder_E13.eds
+FileVersion=1
+FileRevision=0
+EDSVersion=4.0
+Description=DEMO file for an encoder that does not exist
+CreationDate=05-14-2024
+CreatedBy=OpenFieldHub demo
+
+[DeviceInfo]
+VendorName=Demo Works (fictional)
+VendorNumber=0xFFFFFFFF
+ProductName=DEMO Encoder E13
+ProductNumber=0xFFFF0013
+RevisionNumber=0x00010000
+OrderCode=DEMO-E13-CAN
+BaudRate_125=1
+BaudRate_250=1
+BaudRate_500=1
+BaudRate_1000=1
+SimpleBootUpSlave=1
+NrOfRXPDO=0
+NrOfTXPDO=1
+
+[MandatoryObjects]
+SupportedObjects=2
+1=0x1000
+2=0x1001
+
+[1000]
+ParameterName=Device type
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00020196
+PDOMapping=0
+
+[1001]
+ParameterName=Error register
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=0
+PDOMapping=1

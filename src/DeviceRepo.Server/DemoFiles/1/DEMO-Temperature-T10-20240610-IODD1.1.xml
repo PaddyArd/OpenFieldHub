@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEMO FILE - NOT A REAL DEVICE. Made up for the OpenFieldHub demo. Do not use it in an engineering tool. -->
+<IODevice xmlns="http://www.io-link.com/IODD/2010/10">
+  <DocumentInfo version="V1.0" releaseDate="2024-06-10" copyright="Made up for the OpenFieldHub demo"/>
+  <ProfileHeader>
+    <ProfileIdentification>IO Device Profile</ProfileIdentification>
+    <ProfileRevision>1.1</ProfileRevision>
+    <ProfileName>Device Profile for IO Devices</ProfileName>
+  </ProfileHeader>
+  <ProfileBody>
+    <DeviceIdentity vendorId="65535" vendorName="Demo Works (fictional)" deviceId="16777002">
+      <VendorText textId="T_Vendor"/>
+      <DeviceName textId="T_Name"/>
+      <DeviceFamily textId="T_Family"/>
+      <DeviceVariantCollection>
+        <DeviceVariant productId="DEMO-T10-IOL"><Name textId="T_Name"/><Description textId="T_Description"/></DeviceVariant>
+      </DeviceVariantCollection>
+    </DeviceIdentity>
+    <DeviceFunction>
+      <VariableCollection>
+        <Variable id="V_SwitchPoint" index="64" accessRights="rw" defaultValue="75">
+          <Datatype xsi:type="IntegerT" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bitLength="16"><ValueRange lowerValue="-50" upperValue="150"/></Datatype>
+          <Name textId="T_SwitchPoint"/>
+        </Variable>
+      </VariableCollection>
+      <ProcessDataCollection>
+        <ProcessData id="P_In"><ProcessDataIn id="P_Value" bitLength="16"><Name textId="T_Value"/></ProcessDataIn></ProcessData>
+      </ProcessDataCollection>
+    </DeviceFunction>
+  </ProfileBody>
+  <CommNetworkProfile iolinkRevision="V1.1"/>
+  <ExternalTextCollection>
+    <PrimaryLanguage xml:lang="en">
+      <Text id="T_Vendor" value="This vendor does not exist"/>
+      <Text id="T_Name" value="DEMO Temperature sensor T10"/>
+      <Text id="T_Family" value="Temperature sensors"/>
+      <Text id="T_Description" value="A made-up device for a demo"/>
+      <Text id="T_SwitchPoint" value="Switch point in °C"/>
+      <Text id="T_Value" value="Measured value in °C"/>
+      <Text id="T_Delay" value="Switch delay in ms"/>
+    </PrimaryLanguage>
+  </ExternalTextCollection>
+</IODevice>

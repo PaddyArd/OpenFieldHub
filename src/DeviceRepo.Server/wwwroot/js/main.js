@@ -11,6 +11,7 @@ import { requests } from './versions.js';
 import { submissions } from './submissions.js';
 import { catalogues } from './catalogues.js';
 import { recycled, audit } from './recycle.js';
+import { demoBanner } from './demo.js';
 import { snapshots, needsCare } from './snapshots.js';
 
 /** `user.visitor` is set for someone who looks around without signing in. The server decides what they get; the page only leaves out what they cannot use. */
@@ -20,10 +21,14 @@ export const state = {
   get projects() { return this.mode !== 'catalogue' && !!this.user && !this.user.visitor; },
   /** Whether this person may change the library. In a catalogue only administrators do. */
   get edits() { return !!this.user && !this.user.visitor && (this.mode !== 'catalogue' || this.user.isAdmin); },
+  /** A demo, where everyone changes a copy of their own. It takes no files and has no accounts. */
+  get demo() { return this.mode === 'demo'; },
+  /** Whether this person may add files, pictures, manuals and links. */
+  get adds() { return this.edits && !this.demo; },
 };
 const visitor = { userName: null, isAdmin: false, visitor: true };
 const forVisitors = ['browse', 'device', 'compare', 'read'];
-const notInCatalogue = ['projects', 'project', 'link', 'apps', 'requests', 'catalogues'], onlyInCatalogue = ['submissions'];
+const notInCatalogue = ['projects', 'project', 'link', 'apps', 'requests', 'catalogues'], onlyInCatalogue = ['submissions'], notInDemo = ['upload', 'link', 'account', 'apps', 'requests', 'catalogues', 'submissions'];
 /** The https address of this page if it was opened over http and the server has one. */
 export const secure = () => location.protocol === 'http:' && state.httpsPort ? `https://${location.hostname}:${state.httpsPort}` : null;
 /** Where this server is, for the apps. A proxy can have it under a path. */
@@ -50,9 +55,9 @@ function frame() {
   menu = h('nav', { class: 'side', 'aria-label': 'Main' },
     h('div', { class: 'brand' }, themed('logo', '', 'OpenFieldHub'), themed('mark', 'mark', 'OpenFieldHub')),
     state.user.visitor ? [go('browse', 'Library', 'browse', true), go('compare', 'Compare', 'compare', true), h('div', { class: 'grow' }), h('button', { class: 'first', title: 'Sign in', onclick: () => signIn() }, icon('account'), h('span', { class: 'label' }, 'Sign in'))]
-      : [go('browse', 'Library', 'browse', true), state.projects && go('projects', 'Projects', 'project', true), go('compare', 'Compare', 'compare', true), state.edits && go('upload', 'Add files', 'add', true), state.mode === 'catalogue' && !state.user.isAdmin && go('submissions', 'Submit files', 'request', true), state.projects && go('catalogues', 'Catalogues', 'catalogue'), state.projects && go('link', 'PROFIBUS link', 'link'), state.edits && go('recycled', 'Recycle bin', 'trash'),
-        h('div', { class: 'grow' }), state.projects && go('apps', 'Get the app', 'download'), state.user.isAdmin && [asked = state.projects ? go('requests', 'Requests', 'request') : go('submissions', 'Submissions', 'request'), people = go('users', 'Users', 'users'), go('audit', 'Audit trail', 'document'), go('connection', 'Connection', 'lock'), copies = go('snapshots', 'Backups', 'copy'), news = go('updates', 'Updates', 'update')], go('account', state.user.userName, 'account')], theme, collapse, more);
-  fill(root, add2(box, h('div', { class: 'top' }, themed('logo', '', 'OpenFieldHub')), menu, main));
+      : [go('browse', 'Library', 'browse', true), state.projects && go('projects', 'Projects', 'project', true), go('compare', 'Compare', 'compare', true), state.adds && go('upload', 'Add files', 'add', true), state.mode === 'catalogue' && !state.user.isAdmin && go('submissions', 'Submit files', 'request', true), state.projects && !state.demo && go('catalogues', 'Catalogues', 'catalogue'), state.projects && !state.demo && go('link', 'PROFIBUS link', 'link'), state.edits && go('recycled', 'Recycle bin', 'trash'),
+        h('div', { class: 'grow' }), state.projects && !state.demo && go('apps', 'Get the app', 'download'), state.user.isAdmin && [asked = state.projects ? go('requests', 'Requests', 'request') : go('submissions', 'Submissions', 'request'), people = go('users', 'Users', 'users'), go('audit', 'Audit trail', 'document'), go('connection', 'Connection', 'lock'), copies = go('snapshots', 'Backups', 'copy'), news = go('updates', 'Updates', 'update')], !state.demo && go('account', state.user.userName, 'account')], theme, collapse, more);
+  fill(root, state.demo && demoBanner(), add2(box, h('div', { class: 'top' }, themed('logo', '', 'OpenFieldHub')), menu, main));
   if (state.user.isAdmin) lookForRequests();
   if (state.user.isAdmin) get('/updates').then(u => { if (u.latest?.newer) { news.classList.add('new'); news.title = `Version ${u.latest.version} is available`; } }, () => {});
   if (state.user.isAdmin) get('/snapshots').then(s => { if (needsCare(s)) { copies.classList.add('new', 'bad'); copies.title = 'The backups need a look'; } }, () => {});
@@ -73,7 +78,7 @@ async function route() {
   if (!state.user || entries.includes(place()[0])) return signIn();
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [view, ...rest] = path.split('/');
-  const name = views[view] && !(state.mode === 'catalogue' ? notInCatalogue : onlyInCatalogue).includes(view) ? view : 'browse';
+  const name = views[view] && !(state.mode === 'catalogue' ? notInCatalogue : state.demo ? notInDemo : onlyInCatalogue).includes(view) ? view : 'browse';
   if (state.user.visitor && !forVisitors.includes(name)) return signIn();
   menu.classList.remove('open'); menu.querySelector('.more').setAttribute('aria-expanded', 'false');
   document.querySelectorAll('nav.side a').forEach(a => { const on = a.dataset.view === ({ device: 'browse', read: 'browse', project: 'projects' }[name] ?? name); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });

@@ -13,8 +13,8 @@ internal static class Security
     /// </summary>
     public static string Cookie(HttpContext http) => IsSecure(http) ? "__Secure-devicerepo" : "devicerepo";
     /// <summary>Whether the browser uses HTTPS, to this server or to a proxy in front of it.</summary>
-    /// <remarks>A catalogue believes only the proxies in TRUSTED_PROXY. A workspace has always believed anyone, and only the sender itself is misled.</remarks>
-    public static bool IsSecure(HttpContext http) => http.Request.IsHttps || http.Request.Headers["X-Forwarded-Proto"] == "https" && !http.RequestServices.GetRequiredService<Repository>().IsCatalogue;
+    /// <remarks>A catalogue and a demo believe only the proxies in TRUSTED_PROXY. A workspace has always believed anyone, and only the sender itself is misled.</remarks>
+    public static bool IsSecure(HttpContext http) => http.Request.IsHttps || http.Request.Headers["X-Forwarded-Proto"] == "https" && http.RequestServices.GetRequiredService<Repository>() is { IsCatalogue: false, IsDemo: false };
     /// <summary>Whether a password could be read on the way. On the same computer it cannot.</summary>
     public static bool IsExposed(HttpContext http) => !IsSecure(http) && http.Connection.RemoteIpAddress is { } from && !System.Net.IPAddress.IsLoopback(from);
     /// <summary>Browsers do not let other sites send this header, so it proves that a change comes from our own page.</summary>
@@ -52,6 +52,7 @@ internal static class Security
         headers.CacheControl = "no-store";
         try
         {
+            if (app.Services.GetService<Demo>() is { } demo) { await InDemo(http, demo, next); return; }
             var bearer = http.Request.Headers.Authorization.ToString() is var a && a.StartsWith("Bearer ", StringComparison.Ordinal) ? a[7..] : null;
             var token = bearer ?? http.Request.Cookies[Cookie(http)];
             if (token is { Length: 64 } && http.RequestServices.GetRequiredService<Accounts>().Resolve(token, out var computer) is { } user)
@@ -86,6 +87,20 @@ internal static class Security
             await http.Response.WriteAsJsonAsync(new { error = message });
         }
     });
+
+    /// <summary>A demo has no accounts. Only what is marked for it is open, and changes go to a copy that belongs to the visitor.</summary>
+    private static async Task InDemo(HttpContext http, Demo demo, Func<Task> next)
+    {
+        http.RequestServices.GetRequiredService<Limits>().CountRequest(http);
+        if (Access.ChangesDemo(http) is not { } changes) throw new Refused(403, "This is only a demo. It takes no files and has no accounts, and the apps cannot connect to it. Run your own server to use this.");
+        if (http.Request.ContentLength > Demo.MostInRequest) throw new Refused(413, "This is too large for the demo.");
+        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } most) most.MaxRequestBodySize = Demo.MostInRequest;
+        if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) && !http.Request.Headers.ContainsKey(PageHeader))
+            throw new Refused(400, "This request did not come from the web page.");
+        (http.Items["user"], Repository.Via) = (Demo.Someone, "Demo");
+        demo.Begin(http, changes);
+        await next();
+    }
 
     private static (int Status, string Message) Describe(Exception ex) => ex switch
     {

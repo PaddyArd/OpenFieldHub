@@ -105,8 +105,8 @@ internal static class ApiEndpoints
             };
             return http.IsVisitor() ? Access.ForVisitor(query) : query;
         }
-        api.MapGet("/facets", (HttpContext http, Repository repo) => new { facets = repo.GetFacets(Query(http)), formats = FormatCodes.All.Select(f => new { f.Code, f.Description }) }).ForVisitors();
-        api.MapGet("/devices", (HttpContext http, Repository repo) => repo.Search(Query(http))).ForVisitors();
+        api.MapGet("/facets", (HttpContext http, Repository repo) => new { facets = repo.GetFacets(Query(http)), formats = FormatCodes.All.Select(f => new { f.Code, f.Description }) }).ForVisitors().InDemo();
+        api.MapGet("/devices", (HttpContext http, Repository repo) => repo.Search(Query(http))).ForVisitors().InDemo();
         api.MapGet("/devices/{id}", (string id, HttpContext http, Repository repo) =>
         {
             http.CheckVisitor(repo, id);
@@ -115,11 +115,11 @@ internal static class ApiEndpoints
             if (http.IsVisitor()) return (object)Access.ForVisitor(detail);
             var (device, lines, pictures, documents) = detail;
             return new { device, lines, pictures, documents, trust = detail.Trust, ratings = detail.Ratings, notes = DeviceNotes.Read(device.Notes) };
-        }).ForVisitors();
-        api.MapPost("/notes/preview", (NoteBody body) => { DeviceNotes.Check(body.Notes); return DeviceNotes.Read(body.Notes); }).InCatalogue(Level.Administrator);
-        api.MapPatch("/devices/{id}", (string id, DeviceChanges body, HttpContext http, Repository repo) => repo.UpdateDevice(id, body, http.User().UserName)).InCatalogue(Level.Administrator);
-        api.MapDelete("/devices/{id}", (string id, HttpContext http, Repository repo) => { repo.SetDeviceDeleted(id, true, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator);
-        api.MapPost("/devices/{id}/restore", (string id, HttpContext http, Repository repo) => { repo.RestoreDeleted(id, http.Viewer()); return Results.NoContent(); }).InCatalogue(Level.Administrator);
+        }).ForVisitors().InDemo();
+        api.MapPost("/notes/preview", (NoteBody body) => { DeviceNotes.Check(body.Notes); return DeviceNotes.Read(body.Notes); }).InCatalogue(Level.Administrator).InDemo(changes: false);
+        api.MapPatch("/devices/{id}", (string id, DeviceChanges body, HttpContext http, Repository repo) => repo.UpdateDevice(id, body, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
+        api.MapDelete("/devices/{id}", (string id, HttpContext http, Repository repo) => { repo.SetDeviceDeleted(id, true, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/devices/{id}/restore", (string id, HttpContext http, Repository repo) => { repo.RestoreDeleted(id, http.Viewer()); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
 
         api.MapPost("/import", async (HttpContext http, Repository repo) =>
         {
@@ -144,25 +144,25 @@ internal static class ApiEndpoints
             limits.CheckSize(http, Limits.MostToShow, revision.Sha256);
             var text = repo.GetText(revision);
             return new { revision, text.Text, text.EncodingName };
-        }).ForVisitors();
+        }).ForVisitors().InDemo();
         api.MapGet("/revisions/{id}/file", (string id, HttpContext http, Repository repo) =>
         {
             var revision = Shown(id, http, repo);
             return Results.File(repo.Blobs.Find(revision.Sha256), "application/octet-stream", revision.FileName);
-        }).ForVisitors();
+        }).ForVisitors().InDemo();
         api.MapPost("/revisions/{id}/export", (string id, FileExport body, HttpContext http, Repository repo) =>
-            ZipFile(http, Path.GetFileNameWithoutExtension(Shown(id, http, repo).FileName) + ".zip", file => repo.ExportFile(id, [.. (body.AttachmentIds ?? []).Where(a => !http.IsVisitor() || !Identity.IsNotes(a))], file))).ForVisitors().FewVisitorsAtOnce();
-        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName)).InCatalogue(Level.Administrator);
-        api.MapPost("/revisions/{id}/restore", (string id, HttpContext http, Repository repo) => repo.Restore(id, http.User().UserName)).InCatalogue(Level.Administrator);
-        api.MapPost("/revisions/{id}/resolve", (string id, NoteBody body, HttpContext http, Repository repo) => repo.ResolveConflict(id, body.Notes, http.User().UserName)).InCatalogue(Level.Administrator);
-        api.MapDelete("/revisions/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteRevision(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator);
+            ZipFile(http, Path.GetFileNameWithoutExtension(Shown(id, http, repo).FileName) + ".zip", file => repo.ExportFile(id, [.. (body.AttachmentIds ?? []).Where(a => !http.IsVisitor() || !Identity.IsNotes(a))], file))).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);
+        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/revisions/{id}/restore", (string id, HttpContext http, Repository repo) => repo.Restore(id, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/revisions/{id}/resolve", (string id, NoteBody body, HttpContext http, Repository repo) => repo.ResolveConflict(id, body.Notes, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
+        api.MapDelete("/revisions/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteRevision(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
         // ------------------------------------------------------------ where files come from, and what they fit
         api.MapPost("/trust", (TrustChange body, HttpContext http, Repository repo) => new
         {
             changed = body.DeviceIds is { Count: > 0 } devices ? repo.SetDeviceTrust(devices, body.State, body.Note, http.User().UserName, http.User().IsAdmin)
                 : repo.SetTrust(body.RevisionIds ?? [], body.State, body.Note, http.User().UserName, http.User().IsAdmin),
-        }).InCatalogue(Level.Administrator);
-        api.MapPost("/revisions/{id}/compatibility", (string id, CompatibilityChanges body, HttpContext http, Repository repo) => { repo.SetCompatibility(id, body, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator);
+        }).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/revisions/{id}/compatibility", (string id, CompatibilityChanges body, HttpContext http, Repository repo) => { repo.SetCompatibility(id, body, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
         api.MapGet("/signers", (Repository repo) => repo.GetSigners()).ForAdministrators();
         api.MapPost("/signers/{fingerprint}", (string fingerprint, HttpContext http, Repository repo) => { repo.TrustSigner(fingerprint, http.User().UserName); return Results.NoContent(); }).ForAdministrators();
         api.MapDelete("/signers/{fingerprint}", (string fingerprint, HttpContext http, Repository repo) => { repo.DistrustSigner(fingerprint, http.User().UserName); return Results.NoContent(); }).ForAdministrators();
@@ -171,7 +171,7 @@ internal static class ApiEndpoints
             var (a, b) = (Shown(left, http, repo), Shown(right, http, repo));
             limits.CheckSize(http, Limits.MostToCompare, a.Sha256, b.Sha256);
             return new { left = a, right = b, result = FileComparer.Compare(a.FileName, repo.GetContent(a), b.FileName, repo.GetContent(b), ignoreWhitespace ?? true) };
-        }).ForVisitors().FewVisitorsAtOnce();
+        }).ForVisitors().FewVisitorsAtOnce().InDemo();
 
         // ------------------------------------------------------------ pictures and documents
         api.MapPost("/devices/{id}/pictures", async (string id, HttpContext http, Repository repo) =>
@@ -200,7 +200,7 @@ internal static class ApiEndpoints
             var attachment = ShownAttachment(id, http, repo);
             var device = repo.GetDevice(attachment.DeviceId).Device;
             return new { attachment, device = http.IsVisitor() ? Access.ForVisitor(device) : device, reader = Reader.For(attachment.FileName) };
-        }).ForVisitors();
+        }).ForVisitors().InDemo();
         api.MapGet("/attachments/{id}/file", (string id, bool? view, HttpContext http, Repository repo) =>
         {
             var attachment = ShownAttachment(id, http, repo);
@@ -211,7 +211,7 @@ internal static class ApiEndpoints
             http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'";
             http.Response.Headers.ContentDisposition = "inline; filename*=UTF-8''" + Uri.EscapeDataString(attachment.FileName);
             return Results.File(file, "application/pdf");
-        }).ForVisitors();
+        }).ForVisitors().InDemo();
         api.MapGet("/attachments/{id}/text", (string id, HttpContext http, Repository repo, Limits limits) =>
         {
             var attachment = ShownAttachment(id, http, repo);
@@ -221,8 +221,8 @@ internal static class ApiEndpoints
             if (kind is not (ReaderKind.Markdown or ReaderKind.Text)) throw new DeviceRepoException("This file cannot be shown as text. Download it instead.");
             var text = TextCodec.Decode(data).Text;
             return new { text = kind == ReaderKind.Text ? text : null, blocks = kind == ReaderKind.Markdown ? MarkdownDocument.Read(text) : null };
-        }).ForVisitors();
-        api.MapDelete("/attachments/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteAttachment(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator);
+        }).ForVisitors().InDemo();
+        api.MapDelete("/attachments/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteAttachment(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
 
         // ------------------------------------------------------------ export
         static List<string> Devices(ExportRequest body, HttpContext http, Repository repo)
@@ -231,7 +231,7 @@ internal static class ApiEndpoints
             if (body.Query is not { } query) return [];
             return repo.Search((http.IsVisitor() ? Access.ForVisitor(query) : query) with { Offset = 0, Limit = 5000 }).Items.Select(d => d.Id).ToList();
         }
-        api.MapPost("/export/supporting", (ExportRequest body, HttpContext http, Repository repo) => repo.GetSupporting(Devices(body, http, repo), http.IsVisitor())).ForVisitors();
+        api.MapPost("/export/supporting", (ExportRequest body, HttpContext http, Repository repo) => repo.GetSupporting(Devices(body, http, repo), http.IsVisitor())).ForVisitors().InDemo(changes: false);
         api.MapPost("/export", (ExportRequest body, HttpContext http, Repository repo, Limits limits) =>
         {
             var ids = Devices(body, http, repo);
@@ -239,11 +239,11 @@ internal static class ApiEndpoints
             var options = new ExportOptions { AllRevisions = body.AllRevisions, Pictures = body.Pictures ?? true, Documents = body.Documents ?? true, Flat = body.Flat, Anonymous = http.IsVisitor() };
             limits.CheckExport(http, ids, options);
             return ZipFile(http, $"device-files-{DateTime.UtcNow:yyyy-MM-dd}.zip", file => repo.Export(ids, file, options));
-        }).ForVisitors().FewVisitorsAtOnce();
+        }).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);
 
         // ------------------------------------------------------------ projects
-        api.MapGet("/projects", (HttpContext http, Repository repo) => repo.ListProjects(http.Viewer()));
-        api.MapPost("/projects", (ProjectChanges body, HttpContext http, Repository repo) => repo.CreateProject(body, http.Viewer()));
+        api.MapGet("/projects", (HttpContext http, Repository repo) => repo.ListProjects(http.Viewer())).InDemo();
+        api.MapPost("/projects", (ProjectChanges body, HttpContext http, Repository repo) => repo.CreateProject(body, http.Viewer())).InDemo();
         api.MapPost("/projects/import", async (HttpContext http, Repository repo) =>
         {
             var files = await ReadFiles((await http.Request.ReadFormAsync(http.RequestAborted)).Files);
@@ -253,31 +253,31 @@ internal static class ApiEndpoints
         api.MapPost("/projects/from-plc/read", async (HttpContext http, Repository repo) =>
             repo.ReadPlcProject((await ReadFiles((await http.Request.ReadFormAsync(http.RequestAborted)).Files)).FirstOrDefault() ?? throw new DeviceRepoException("Choose a PLC project.")));
         api.MapPost("/projects/from-plc", (ProjectFromPlc body, HttpContext http, Repository repo) => repo.CreatePlcProject(body.Project, body.Choices ?? [], http.Viewer()));
-        api.MapGet("/projects/{id}", (string id, HttpContext http, Repository repo) => repo.GetProject(id, http.Viewer()));
-        api.MapPatch("/projects/{id}", (string id, ProjectChanges body, HttpContext http, Repository repo) => repo.ChangeProject(id, body, http.Viewer()));
-        api.MapDelete("/projects/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteProject(id, http.Viewer()); return Results.NoContent(); });
-        api.MapPost("/projects/{id}/copy", (string id, ProjectName body, HttpContext http, Repository repo) => repo.CopyProject(id, body.Name, http.Viewer()));
+        api.MapGet("/projects/{id}", (string id, HttpContext http, Repository repo) => repo.GetProject(id, http.Viewer())).InDemo();
+        api.MapPatch("/projects/{id}", (string id, ProjectChanges body, HttpContext http, Repository repo) => repo.ChangeProject(id, body, http.Viewer())).InDemo();
+        api.MapDelete("/projects/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteProject(id, http.Viewer()); return Results.NoContent(); }).InDemo();
+        api.MapPost("/projects/{id}/copy", (string id, ProjectName body, HttpContext http, Repository repo) => repo.CopyProject(id, body.Name, http.Viewer())).InDemo();
         api.MapPost("/projects/{id}/add", (string id, ProjectAdd body, HttpContext http, Repository repo) =>
-            new { added = repo.AddDevicesToProject(id, body.DeviceIds ?? [], http.Viewer()) + repo.AddRevisionsToProject(id, body.RevisionIds ?? [], http.Viewer()) });
+            new { added = repo.AddDevicesToProject(id, body.DeviceIds ?? [], http.Viewer()) + repo.AddRevisionsToProject(id, body.RevisionIds ?? [], http.Viewer()) }).InDemo();
         api.MapPost("/projects/{id}/files", async (string id, HttpContext http, Repository repo) =>
         {
             var form = await http.Request.ReadFormAsync(http.RequestAborted);
             foreach (var file in await ReadFiles(form.Files)) repo.AddFileToProject(id, file.Name, file.Data, Value(form, "note"), http.Viewer());
             return Results.NoContent();
         });
-        api.MapPost("/projects/{id}/remove", (string id, ProjectItems body, HttpContext http, Repository repo) => { repo.RemoveFromProject(id, body.ItemIds ?? [], http.Viewer()); return Results.NoContent(); });
-        api.MapPost("/projects/{id}/update", (string id, ProjectItems body, HttpContext http, Repository repo) => new { updated = repo.UpdateProjectFiles(id, body.ItemIds, http.Viewer()) });
-        api.MapPost("/projects/{id}/items/{item}/choose", (string id, string item, bool? keepAll, HttpContext http, Repository repo) => { repo.ChooseProjectFile(id, item, keepAll ?? false, http.Viewer()); return Results.NoContent(); });
-        api.MapPost("/projects/{id}/items/{item}/firmware", (string id, string item, FirmwareBody body, HttpContext http, Repository repo) => { repo.SetInstalledFirmware(id, item, body.Installed, http.Viewer()); return Results.NoContent(); });
-        api.MapPost("/projects/{id}/items/{item}/note", (string id, string item, NoteBody body, HttpContext http, Repository repo) => { repo.SetProjectNote(id, item, body.Notes, http.Viewer()); return Results.NoContent(); });
+        api.MapPost("/projects/{id}/remove", (string id, ProjectItems body, HttpContext http, Repository repo) => { repo.RemoveFromProject(id, body.ItemIds ?? [], http.Viewer()); return Results.NoContent(); }).InDemo();
+        api.MapPost("/projects/{id}/update", (string id, ProjectItems body, HttpContext http, Repository repo) => new { updated = repo.UpdateProjectFiles(id, body.ItemIds, http.Viewer()) }).InDemo();
+        api.MapPost("/projects/{id}/items/{item}/choose", (string id, string item, bool? keepAll, HttpContext http, Repository repo) => { repo.ChooseProjectFile(id, item, keepAll ?? false, http.Viewer()); return Results.NoContent(); }).InDemo();
+        api.MapPost("/projects/{id}/items/{item}/firmware", (string id, string item, FirmwareBody body, HttpContext http, Repository repo) => { repo.SetInstalledFirmware(id, item, body.Installed, http.Viewer()); return Results.NoContent(); }).InDemo();
+        api.MapPost("/projects/{id}/items/{item}/note", (string id, string item, NoteBody body, HttpContext http, Repository repo) => { repo.SetProjectNote(id, item, body.Notes, http.Viewer()); return Results.NoContent(); }).InDemo();
         api.MapGet("/projects/{id}/items/{item}/file", (string id, string item, HttpContext http, Repository repo) =>
         {
             var (file, content) = repo.GetProjectFile(id, item, http.Viewer());
             return Results.Bytes(content, "application/octet-stream", file.FileName);
-        });
+        }).InDemo();
         api.MapPost("/projects/{id}/export", (string id, ProjectExport body, HttpContext http, Repository repo) =>
-            ZipFile(http, Repository.Safe(repo.GetProject(id, http.Viewer()).Project.Name) + ".zip", file => repo.ExportProject(id, file, body.Flat, body.Pictures ?? true, body.Documents ?? true, http.Viewer())));
-        api.MapGet("/projects/{id}/supporting", (string id, HttpContext http, Repository repo) => { repo.GetProject(id, http.Viewer()); return repo.GetSupporting([id]); });
+            ZipFile(http, Repository.Safe(repo.GetProject(id, http.Viewer()).Project.Name) + ".zip", file => repo.ExportProject(id, file, body.Flat, body.Pictures ?? true, body.Documents ?? true, http.Viewer()))).InDemo(changes: false).FewVisitorsAtOnce();
+        api.MapGet("/projects/{id}/supporting", (string id, HttpContext http, Repository repo) => { repo.GetProject(id, http.Viewer()); return repo.GetSupporting([id]); }).InDemo();
 
         // ------------------------------------------------------------ DP/PA-Link and Y-Link
         api.MapGet("/link", (Repository repo) =>

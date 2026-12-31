@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEMO FILE - NOT A REAL DEVICE. Made up for the OpenFieldHub demo. Do not use it in an engineering tool. -->
+<ISO15745Profile xmlns="http://www.profibus.com/GSDML/2003/11/DeviceProfile">
+  <ProfileHeader>
+    <ProfileIdentification>PROFINET Device Profile</ProfileIdentification>
+    <ProfileRevision>1.00</ProfileRevision>
+  </ProfileHeader>
+  <ProfileBody>
+    <DeviceIdentity VendorID="0xFFFF" DeviceID="0xFFF3">
+      <InfoText TextId="T_Info"/>
+      <VendorName Value="Demo Works (fictional)"/>
+    </DeviceIdentity>
+    <DeviceFunction><Family MainFamily="I/O" ProductFamily="DEMO Station"/></DeviceFunction>
+    <ApplicationProcess>
+      <DeviceAccessPointList>
+        <DeviceAccessPointItem ID="DAP1" PhysicalSlots="0..8" ModuleIdentNumber="0x00000001" MinDeviceInterval="32">
+          <ModuleInfo>
+            <Name TextId="T_Name"/>
+            <InfoText TextId="T_Info"/>
+            <OrderNumber Value="DEMO-S20-PN"/>
+            <HardwareRelease Value="1"/>
+            <SoftwareRelease Value="V1.0"/>
+          </ModuleInfo>
+        </DeviceAccessPointItem>
+      </DeviceAccessPointList>
+      <ExternalTextList>
+        <PrimaryLanguage>
+          <Text TextId="T_Name" Value="DEMO I/O station S20"/>
+          <Text TextId="T_Info" Value="A made-up station for a demo. It does not exist."/>
+        </PrimaryLanguage>
+      </ExternalTextList>
+    </ApplicationProcess>
+  </ProfileBody>
+</ISO15745Profile>

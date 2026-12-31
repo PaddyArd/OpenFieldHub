@@ -1,0 +1,40 @@
+$ DEMO FILE - NOT A REAL DEVICE. Made up for the OpenFieldHub demo. Do not use it in an engineering tool.
+
+[File]
+        DescText = "DEMO file for a drive that does not exist";
+        CreateDate = 04-08-2024;
+        CreateTime = 09:00:00;
+        ModDate = 04-08-2024;
+        ModTime = 09:00:00;
+        Revision = 1.1;
+
+[Device]
+        VendCode = 65535;
+        VendName = "Demo Works (fictional)";
+        ProdType = 2;
+        ProdTypeStr = "AC Drive";
+        ProdCode = 65001;
+        MajRev = 1;
+        MinRev = 1;
+        ProdName = "DEMO Drive D22";
+        Catalog = "DEMO-D22-EIP";
+
+[Device Classification]
+        Class1 = EtherNetIP;
+
+[Params]
+        Param1 = 0,,,0x0000,0xC7,2,"Speed reference","rpm","",0,3000,0,,,,,,,,,0;
+        Param2 = 0,,,0x0000,0xC7,2,"Acceleration time","0.1 s","",1,6000,50,,,,,,,,,1;
+
+[Assembly]
+        Assem100 = "Status",,4,0x0000,,,16,,16,Param1;
+        Assem150 = "Command",,4,0x0000,,,16,,16,Param1;
+
+[Connection Manager]
+        Connection1 =
+                0x04010002,0x44640405,
+                10000,4,Assem150,
+                10000,4,Assem100,
+                ,,,,
+                "Exclusive owner","",
+                "20 04 24 97 2C 96 2C 64";
