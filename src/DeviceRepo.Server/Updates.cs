@@ -18,9 +18,9 @@ public sealed class Releases : IDisposable
 {
     public sealed record Release(ReleaseManifest Manifest, string? Notes, DateTimeOffset? PublishedAt, IReadOnlyDictionary<string, string> Addresses, byte[] Raw, byte[]? Signature);
     private const int Most = 1_000_000;
-    private const string Home = "PaddyArd/OpenFieldHub";
-    /// <summary>Where the releases were before 3.0. The settings of servers from that time name it, and the Update button keeps their settings.</summary>
-    private const string FormerHome = "PaddyArd/GSDRepo";
+    private const string Home = "TheLooneyLab/OpenFieldHub";
+    /// <summary>Where the releases were before. The settings of servers from that time can name these, and the Update button keeps their settings.</summary>
+    private static readonly string[] FormerHomes = ["PaddyArd/GSDRepo", "PaddyArd/OpenFieldHub"];
     private readonly HttpClient _http;
     private readonly string _repository;
 
@@ -30,7 +30,7 @@ public sealed class Releases : IDisposable
     public Releases(IConfiguration settings, ReleaseKey key)
     {
         _key = key;
-        _repository = settings["UPDATE_REPOSITORY"] is { Length: > 0 } r && !r.Equals(FormerHome, StringComparison.OrdinalIgnoreCase) ? r : Home;
+        _repository = settings["UPDATE_REPOSITORY"] is { Length: > 0 } r && !FormerHomes.Contains(r, StringComparer.OrdinalIgnoreCase) ? r : Home;
         Looks = settings["UPDATE_CHECK"]?.Trim().ToLowerInvariant() is not ("off" or "false" or "no" or "0");
         // SendAsync follows redirects, because .NET would drop the token on every one of them.
         _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(10) }) { BaseAddress = new Uri((settings["UPDATE_API"] is { Length: > 0 } a ? a : "https://api.github.com").TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(60) };

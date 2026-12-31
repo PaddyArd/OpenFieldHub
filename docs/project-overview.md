@@ -67,7 +67,7 @@ OpenFieldHub gives a team one library that says which file is which, keeps every
 
 # Status
 
-Version 3.1 is complete for the requirements above. The [change register](https://github.com/PaddyArd/OpenFieldHub/blob/main/CHANGELOG.md) lists what each version added.
+Version 3.1 is complete for the requirements above. The [change register](https://github.com/TheLooneyLab/OpenFieldHub/blob/main/CHANGELOG.md) lists what each version added.
 
 ## Known limits
 

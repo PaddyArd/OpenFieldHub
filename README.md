@@ -1,6 +1,6 @@
 # OpenFieldHub
 
-[![Build](https://github.com/PaddyArd/OpenFieldHub/actions/workflows/build.yml/badge.svg)](https://github.com/PaddyArd/OpenFieldHub/actions/workflows/build.yml)
+[![Build](https://github.com/TheLooneyLab/OpenFieldHub/actions/workflows/build.yml/badge.svg)](https://github.com/TheLooneyLab/OpenFieldHub/actions/workflows/build.yml)
 
 One library for the device files of an automation team: GSD, GSDML, EDS and more, with their versions, manuals, pictures and notes. A server with a web page holds the shared library. Apps for Windows and Linux sync with it and work without a network on site.
 
@@ -35,7 +35,7 @@ The server also answers over plain HTTP until you turn that off, so keep it on a
 
 ### App
 
-1. Open the [latest release](https://github.com/PaddyArd/OpenFieldHub/releases/latest).
+1. Open the [latest release](https://github.com/TheLooneyLab/OpenFieldHub/releases/latest).
 2. Download and install the file for your system:
 
    | System | File |

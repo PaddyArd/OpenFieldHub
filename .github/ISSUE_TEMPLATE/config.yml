@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question
-    url: https://github.com/PaddyArd/OpenFieldHub/discussions
+    url: https://github.com/TheLooneyLab/OpenFieldHub/discussions
     about: Ask how to do something, or whether something is meant to work the way it does.
   - name: Security problem
-    url: https://github.com/PaddyArd/OpenFieldHub/security/advisories/new
+    url: https://github.com/TheLooneyLab/OpenFieldHub/security/advisories/new
     about: Report it in private. Everyone can read issues.

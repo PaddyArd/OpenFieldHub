@@ -650,7 +650,7 @@ An administrator can update the server from the web page, under **Updates**. Not
 
 ## Looking for new versions
 
-The server asks GitHub twice a day for the newest version, and downloads the apps that match it. GitHub sees the server's internet address, but nothing about the library or the people who use it. To stop this, set `UPDATE_CHECK=off` in `.env` and run `docker compose up -d`. You then update by hand, and people get the apps from the [releases on GitHub](https://github.com/PaddyArd/OpenFieldHub/releases).
+The server asks GitHub twice a day for the newest version, and downloads the apps that match it. GitHub sees the server's internet address, but nothing about the library or the people who use it. To stop this, set `UPDATE_CHECK=off` in `.env` and run `docker compose up -d`. You then update by hand, and people get the apps from the [releases on GitHub](https://github.com/TheLooneyLab/OpenFieldHub/releases).
 
 Up to version 2.5 this needed a GitHub token. It is no longer used for anything, so remove `UPDATE_TOKEN` from `.env` and delete the token on GitHub.
 
@@ -706,7 +706,7 @@ Choose the newest backup that is named after the version you are leaving. What w
 **From version 2.x to 3.0** the Update button cannot be used, because the program moved to another repository. Update by hand once:
 
 1. Make a backup.
-2. Get version 3.0 from `https://github.com/PaddyArd/OpenFieldHub` into a new folder, and copy `.env` from the old folder into it.
+2. Get version 3.0 from `https://github.com/TheLooneyLab/OpenFieldHub` into a new folder, and copy `.env` from the old folder into it.
 3. Run `docker compose up -d --build` in the new folder. It takes over the containers and volumes of the old one, so do not run `docker compose down -v`.
 
 After that the button works for later versions.
