@@ -9,7 +9,10 @@ internal static class DemoLibrary
 
     private static byte[] Read(string name)
     {
-        using var file = typeof(DemoLibrary).Assembly.GetManifestResourceStream("demo/" + name) ?? throw new InvalidOperationException($"The demo lacks {name}.");
+        var program = typeof(DemoLibrary).Assembly;
+        // A build on Windows names them with \ between the folders.
+        var stored = program.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == "demo/" + name) ?? throw new InvalidOperationException($"The demo lacks {name}.");
+        using var file = program.GetManifestResourceStream(stored)!;
         using var copy = new MemoryStream();
         file.CopyTo(copy);
         return copy.ToArray();
