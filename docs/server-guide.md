@@ -160,7 +160,7 @@ A demo lets anyone try the web page without an account. Its vendor and devices a
 - A copy is deleted after two hours, or a few minutes after the visitor chooses **Start again**. A restart of the server deletes all of them.
 - **Visitors can** edit, compare, download, delete and restore device files, write notes, and make projects and versions.
 - **Visitors cannot** upload files, pictures or manuals, add links, share projects, sign in, or connect the app. There is no administrator either.
-- One copy takes up to 200 changes of 64 KB. There are at most 200 copies at a time, and 20 for one address. After that, new visitors can only look around. `VISITOR_REQUESTS` and `VISITOR_DOWNLOADS` count for everyone.
+- One copy takes up to 200 changes of 64 KB each, and grows by at most about 6 MB. There are at most 200 copies at a time, and 20 for one address. After that, new visitors can only look around. If the memory for the data runs low, nobody can change anything until older copies are deleted. `VISITOR_REQUESTS` and `VISITOR_DOWNLOADS` count for everyone.
 
 Run it beside your real server with its own file, which needs no `.env`:
 

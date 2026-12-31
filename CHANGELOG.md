@@ -8,7 +8,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ### Added
 
-- **Demo server.** With `SERVER_MODE=demo`, anyone can try the web page without an account, with devices that are made up. Each visitor changes a copy of their own, which nobody else sees and which is deleted after two hours. A demo takes no uploads. `docker-compose.demo.yml` runs one beside your real server, and the server guide has the steps under *Run a demo*.
+- **Demo server.** With `SERVER_MODE=demo`, anyone can try the web page without an account, with devices that are made up. Each visitor changes a copy of their own, which nobody else sees and which is deleted after two hours. A copy can only grow so far, and a server that runs low on memory stays open for looking around. A demo takes no uploads. `docker-compose.demo.yml` runs one beside your real server, and the server guide has the steps under *Run a demo*.
 
 ### Changed
 

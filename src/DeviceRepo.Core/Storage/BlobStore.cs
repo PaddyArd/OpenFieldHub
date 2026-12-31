@@ -16,12 +16,15 @@ public sealed partial class BlobStore
         Directory.CreateDirectory(root);
     }
 
+    /// <summary>Whether <see cref="KeepFree"/> would still be free after this many more bytes.</summary>
+    public bool HasRoom(long more = 0) => KeepFree <= 0 || new DriveInfo(Path.GetFullPath(_root)).AvailableFreeSpace - more >= KeepFree;
+
     public string Save(byte[] data)
     {
         var sha = Identity.Sha256(data);
         var path = PathOf(sha);
         if (File.Exists(path)) return sha;
-        if (KeepFree > 0 && new DriveInfo(Path.GetFullPath(_root)).AvailableFreeSpace - data.LongLength < KeepFree)
+        if (!HasRoom(data.LongLength))
             throw new DeviceRepoException("The server is running out of disk space, so it takes no new files. Tell an administrator.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Write under another name first, so that a crash cannot leave half a file under a valid name.
