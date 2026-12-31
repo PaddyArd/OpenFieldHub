@@ -132,6 +132,7 @@ export async function api(method, url, body, batch) {
     if (response.status === 401 && !message) { document.dispatchEvent(new Event('signedout')); throw new Error('Your sign-in has ended.'); }
     throw Object.assign(new Error(message ?? `The server answered with an error (${response.status}).`), { status: response.status });
   }
+  if (response.headers.has('X-DeviceRepo-Demo')) document.dispatchEvent(new CustomEvent('democopy', { detail: Number(response.headers.get('X-DeviceRepo-Demo')) }));
   // The server no longer knows this sign-in and answers as it does to anyone.
   if (response.headers.has('X-DeviceRepo-Visitor')) document.dispatchEvent(new Event('answeredasvisitor'));
   if (response.status === 204) return null;

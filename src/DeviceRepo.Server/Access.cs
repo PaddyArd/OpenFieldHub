@@ -28,6 +28,15 @@ internal static class Access
     private sealed class ClosedInWorkspace;
     public static T OnlyInCatalogue<T>(this T route, Level level) where T : IEndpointConventionBuilder => route.WithMetadata(new CatalogueLevel(level), new ClosedInWorkspace());
 
+    /// <summary>Open in a demo, where nobody signs in. Without this mark an address is closed there, so a forgotten one never opens anything.</summary>
+    /// <param name="Changes">Whether it changes the library, so that the visitor needs a copy of their own. Null if the method says so.</param>
+    private sealed record DemoMark(bool? Changes);
+    public static T InDemo<T>(this T route, bool? changes = null) where T : IEndpointConventionBuilder => route.WithMetadata(new DemoMark(changes));
+
+    /// <summary>Whether a request to this address changes the library of a demo. Null if the address is closed there.</summary>
+    public static bool? ChangesDemo(HttpContext http) => http.GetEndpoint()?.Metadata.GetMetadata<DemoMark>() is not { } mark ? null
+        : mark.Changes ?? !(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method));
+
     /// <summary>How much people who are not administrators may send to this address of a catalogue, if that is more than usual.</summary>
     public sealed record Accepts(long Bytes);
 
@@ -90,7 +99,7 @@ internal static class Access
     public static RouteHandlerBuilder FewVisitorsAtOnce(this RouteHandlerBuilder route) => route.AddEndpointFilter(async (context, next) =>
     {
         var http = context.HttpContext;
-        if (!http.IsVisitor()) return await next(context);
+        if (!http.IsVisitor() && !http.RequestServices.GetRequiredService<Repository>().IsDemo) return await next(context);
         http.RequestServices.GetRequiredService<Limits>().CountHeavy(http);
         if (!VisitorWork.Wait(0)) throw new Refused(StatusCodes.Status503ServiceUnavailable, "The server is busy with other visitors. Try again in a moment.");
         // The zip lies on the server's disk until it is sent, so the turn lasts until then.
@@ -106,8 +115,8 @@ internal static class ManagementEndpoints
     /// <summary>The recycle bin for everyone who can sign in, and the settings and the audit trail for administrators.</summary>
     public static void MapManagement(this WebApplication app)
     {
-        app.MapGet("/api/recycled", (HttpContext http, Repository repo) => new { days = repo.RecycleDays, items = repo.GetRecycled(http.Viewer()) }).InCatalogue(Level.Administrator);
-        app.MapPost("/api/recycled/{id}/restore", (string id, HttpContext http, Repository repo) => { repo.RestoreDeleted(id, http.Viewer()); return Results.NoContent(); }).InCatalogue(Level.Administrator);
+        app.MapGet("/api/recycled", (HttpContext http, Repository repo) => new { days = repo.RecycleDays, items = repo.GetRecycled(http.Viewer()) }).InCatalogue(Level.Administrator).InDemo();
+        app.MapPost("/api/recycled/{id}/restore", (string id, HttpContext http, Repository repo) => { repo.RestoreDeleted(id, http.Viewer()); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
 
         app.MapGet("/api/audit", (long? before, int? limit, Repository repo) => repo.GetAudit(before, limit ?? 100)).ForAdministrators();
         app.MapGet("/api/audit/{number}/files", (long number, Repository repo) => repo.GetAddedFiles(number)).ForAdministrators();

@@ -12,10 +12,10 @@ const origin = r => r.origin === 'modified' ? h('span', { class: 'tag' }, 'Edite
 export async function device(params, id) {
   const detail = await get('/devices/' + id);
   const { device: d, lines, pictures, documents, notes, trust, ratings } = detail;
-  const { edits, projects } = state;
+  const { edits, adds, projects } = state;
   // A link is a document with an address in place of a file.
   const links = documents.filter(a => a.url), stored = documents.filter(a => !a.url);
-  const zone = (el, take) => edits ? dropZone(el, take) : el;
+  const zone = (el, take) => adds ? dropZone(el, take) : el;
   if (params.has('view')) return fileView(d, lines, params);
   const formats = (await get('/facets')).formats;
   const compareFrom = new Set();
@@ -23,7 +23,7 @@ export async function device(params, id) {
 
   const line = l => h('section', { class: 'panel' },
     h('header', null, h('h2', null, l.variant || 'File'), h('span', { class: 'tag' }, language(l.language)), l.conflict && h('span', { class: 'tag bad' }, 'Conflict'), h('span', { class: 'muted small' }, plural(l.revisions.length, 'revision')), h('div', { class: 'grow' }),
-      edits && uploadRevision(l)),
+      adds && uploadRevision(l)),
     l.conflict && edits && h('div', { class: 'note error' }, 'This file was changed in two places at the same time. Compare the versions, then choose the one to keep. The other stays in the history.'),
     l.revisions.map(r => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
       h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.disabled = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
@@ -70,13 +70,13 @@ export async function device(params, id) {
       edits && h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Notes'), button(d.notes ? 'Edit notes' : 'Write notes', async () => { if (await editNotes(d)) refresh(); }, { icon: 'edit' })),
         notes.length ? h('article', { class: 'doc notes' }, markdown(notes)) : h('p', { class: 'muted small pad' }, 'No notes yet.'))),
       h('div', { class: 'col' },
-        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Pictures'), edits && [pictureInput, iconButton('Add a picture', 'image', () => pictureInput.click()), iconButton('Link a picture on the web', 'link', async () => { if (await dialog({ title: 'Link a picture', action: 'Link', body: [field('Web address', 'url', '', { type: 'url', placeholder: 'https://', required: true }), field('Caption', 'caption')], submit: v => api('POST', `/devices/${id}/pictures/link`, v) })) refresh(); })]),
+        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Pictures'), adds && [pictureInput, iconButton('Add a picture', 'image', () => pictureInput.click()), iconButton('Link a picture on the web', 'link', async () => { if (await dialog({ title: 'Link a picture', action: 'Link', body: [field('Web address', 'url', '', { type: 'url', placeholder: 'https://', required: true }), field('Caption', 'caption')], submit: v => api('POST', `/devices/${id}/pictures/link`, v) })) refresh(); })]),
           h('div', { class: 'pad' }, h('div', { class: 'pics' }, pictures.map(p => h('div', { class: 'pic', title: p.caption ?? p.fileName }, h('a', { href: p.sha256 ? 'api/blobs/' + p.sha256 : p.url, target: '_blank', rel: 'noopener' }, h('img', { src: p.sha256 ? 'api/blobs/' + p.sha256 : p.url, alt: p.caption ?? p.fileName, referrerPolicy: 'no-referrer' })), edits && iconButton('Remove this picture', 'close', async () => { await api('DELETE', '/attachments/' + p.id); toast('The picture is in the recycle bin.'); refresh(); }, '')))),
-            !pictures.length && h('p', { class: 'muted small' }, edits ? 'Drop a picture here.' : 'There are no pictures.', current?.imageNames.length > 0 && ` The file refers to ${current.imageNames.join(', ')}.`))), list => addPicture(list).catch(e => toast(e.message, true))),
-        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Manuals and documents'), edits && [documentInput, iconButton('Add a document', 'add', () => documentInput.click())]),
-          stored.length ? h('div', null, stored.map(documentRow)) : h('p', { class: 'muted small pad' }, edits ? 'Drop a manual or another supporting file here.' : 'There are no manuals.')), list => addDocuments(list).catch(e => toast(e.message, true))),
-        h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Links'), edits && iconButton('Add a link', 'add', addLink)),
-          links.length ? h('div', null, links.map(documentRow)) : h('p', { class: 'muted small pad' }, edits ? 'Add the vendor\'s page, a manual on the web or a download.' : 'There are no links.')),
+            !pictures.length && h('p', { class: 'muted small' }, adds ? 'Drop a picture here.' : 'There are no pictures.', current?.imageNames.length > 0 && ` The file refers to ${current.imageNames.join(', ')}.`))), list => addPicture(list).catch(e => toast(e.message, true))),
+        zone(h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Manuals and documents'), adds && [documentInput, iconButton('Add a document', 'add', () => documentInput.click())]),
+          stored.length ? h('div', null, stored.map(documentRow)) : h('p', { class: 'muted small pad' }, adds ? 'Drop a manual or another supporting file here.' : 'There are no manuals.')), list => addDocuments(list).catch(e => toast(e.message, true))),
+        h('section', { class: 'panel' }, h('header', null, h('h2', { class: 'grow' }, 'Links'), adds && iconButton('Add a link', 'add', addLink)),
+          links.length ? h('div', null, links.map(documentRow)) : h('p', { class: 'muted small pad' }, adds ? 'Add the vendor\'s page, a manual on the web or a download.' : 'There are no links.')),
         props.length > 0 && h('section', { class: 'panel' }, h('header', null, h('h2', null, 'From the file')), h('div', { class: 'pad' }, h('dl', { class: 'props' }, props.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])))))));
 }
 

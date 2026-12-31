@@ -6,6 +6,10 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Added
+
+- **Demo server.** With `SERVER_MODE=demo`, anyone can try the web page without an account, with devices that are made up. Each visitor changes a copy of their own, which nobody else sees and which is deleted after two hours. A demo takes no uploads. `docker-compose.demo.yml` runs one beside your real server, and the server guide has the steps under *Run a demo*.
+
 ### Fixed
 
 - **After an update, browsers load the new web page at once.** A service in front of the server, such as Cloudflare, can tell browsers to keep the old one for hours. After the update to 3.1.0, the page for signing up could then lack the field "Who are you?" and refuse every account. Ctrl+F5 helps until the server has this version.

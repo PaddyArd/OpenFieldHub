@@ -15,7 +15,7 @@ internal static class SyncEndpoints
             new ServerInfo("OpenFieldHub", repo.IsCatalogue && http.IsVisitor() ? "" : Security.Version, repo.LibraryId, http.UserOrNull()?.UserName, http.UserOrNull()?.IsAdmin ?? false,
                 run, lastRun is null || repo.GetSetting("run:" + lastRun) is not null, SyncClient.Protocol, http.RequestServices.GetRequiredService<Updates>().MinimumProtocol, http.RequestServices.GetRequiredService<Https>().Port, repo.IsOpenToAnyone,
                 !repo.IsCatalogue && http.UserOrNull() is { } user ? repo.OwnSettings(user.UserName) : null, http.UserOrNull()?.IsAdmin != true ? 0 : repo.IsCatalogue ? repo.CountWaitingSubmissions() : repo.CountOpenRequests(), repo.Mode,
-                http.UserOrNull()?.IsAdmin == true ? http.RequestServices.GetRequiredService<Accounts>().CountWaiting() : 0)).ForAnyone();
+                http.UserOrNull()?.IsAdmin == true ? http.RequestServices.GetRequiredService<Accounts>().CountWaiting() : 0)).ForAnyone().InDemo();
 
         app.MapPost("/api/auth/token", (SignInRequest body, HttpContext http, Accounts accounts, SignInLimiter limiter, AccountLog log) =>
         {
@@ -55,7 +55,7 @@ internal static class SyncEndpoints
             if (!http.IsVisitor()) http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
             // Only real pictures are shown by the browser. Anything else is a download, whatever it claims to be.
             return Repository.PictureType(repo.Blobs.ReadStart(sha)) is { } type ? Results.File(repo.Blobs.Find(sha), type) : Results.File(repo.Blobs.Find(sha), "application/octet-stream", sha);
-        }).ForVisitors();
+        }).ForVisitors().InDemo();
     }
 }
 

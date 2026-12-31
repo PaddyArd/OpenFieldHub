@@ -13,13 +13,17 @@ public static class ServerModes
     /// <remarks>A mode and not a setting of its own, because a server or a docker-compose.yml that does not know it must not open the catalogue instead.</remarks>
     public const string PrivateCatalogue = "private-catalogue";
 
+    /// <summary>Everyone can try the library without an account, each on a copy of their own that is deleted again. The devices are made up.</summary>
+    public const string Demo = "demo";
+
     /// <summary>Reads the setting. A typing mistake must not open a workspace or close a catalogue, so it is an error.</summary>
     public static string Read(string? setting) => setting?.Trim().ToLowerInvariant() switch
     {
         null or "" or Workspace => Workspace,
         Catalogue => Catalogue,
         PrivateCatalogue => PrivateCatalogue,
-        _ => throw new DeviceRepoException($"SERVER_MODE is \"{setting}\", but it has to be \"{Workspace}\", \"{Catalogue}\" or \"{PrivateCatalogue}\"."),
+        Demo => Demo,
+        _ => throw new DeviceRepoException($"SERVER_MODE is \"{setting}\", but it has to be \"{Workspace}\", \"{Catalogue}\", \"{PrivateCatalogue}\" or \"{Demo}\"."),
     };
 }
 
@@ -38,6 +42,8 @@ public sealed partial class Repository
 
     public string Mode { get; private set; } = ServerModes.Workspace;
     public bool IsCatalogue => Mode == ServerModes.Catalogue;
+    /// <summary>Has projects, as a workspace does.</summary>
+    public bool IsDemo => Mode == ServerModes.Demo;
     private bool _isPrivate;
     /// <summary>Whether people can look at the library without signing in.</summary>
     public bool IsOpenToAnyone => IsCatalogue ? !_isPrivate : AllowsVisitors;
@@ -57,5 +63,16 @@ public sealed partial class Repository
             if (!IsCatalogue) Execute(db, tx, $"UPDATE recycled SET deleted_at = $at WHERE purged = 0 AND kind IN {ProjectKinds}", ("$at", Date(DateTimeOffset.UtcNow)));
             Audit(db, tx, null, "changed a setting", null, null, "The server is now a " + (_isPrivate ? "catalogue for people with an account" : Mode));
         });
+    }
+
+    /// <summary>Makes a library with the same contents in a folder that is not there yet, and opens it.</summary>
+    public Repository CopyTo(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using (var db = Open()) Execute(db, null, "VACUUM INTO $to", ("$to", Path.Combine(folder, "library.db")));
+        var copy = new Repository(folder, _isServer);
+        copy.Blobs.KeepFree = Blobs.KeepFree;
+        foreach (var sha in Blobs.All()) copy.Blobs.Save(Blobs.Read(sha));
+        return copy;
     }
 }
