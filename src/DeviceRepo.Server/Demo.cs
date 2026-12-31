@@ -17,12 +17,14 @@ public sealed class Demo : BackgroundService
     /// <summary>What one request may bring. The made-up files are far smaller, and nothing can be uploaded.</summary>
     public const int MostInRequest = 64 * 1024;
     public const int MostChanges = 200, MostCopies = 200, MostCopiesPerNetwork = 20;
+    /// <summary>How much a copy may grow. SQLite's log of recent changes alone takes up to about 4 MB, and it counts too.</summary>
+    public const long MostGrowth = 6 * 1024 * 1024;
     /// <summary>A request that is still running may need the copy a little longer.</summary>
     private static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
     /// <summary>Who the changes are from. The same for everyone, because nobody says who they are.</summary>
     public static readonly Account Someone = new("Visitor", false, DateTimeOffset.UnixEpoch, null, false);
 
-    private sealed record Copy(Repository Library, string Network, DateTimeOffset Ends) { public int Changes; }
+    private sealed record Copy(Repository Library, string Network, DateTimeOffset Ends, long Start) { public int Changes; }
 
     private readonly ConcurrentDictionary<string, Copy> _copies = new();
     private readonly List<(Copy Copy, DateTimeOffset From)> _leaving = [];
@@ -71,12 +73,19 @@ public sealed class Demo : BackgroundService
         var copy = Find(http, out _);
         if (changes)
         {
+            // Checked first, because a full disk stops a change halfway and with a message that helps nobody.
+            if (!_shared.Blobs.HasRoom()) throw Busy();
             copy ??= Make(http);
             if (Interlocked.Increment(ref copy.Changes) > MostChanges) throw new Refused(429, $"The demo allows {MostChanges} changes. Choose Start again to get a fresh copy.");
+            if (Size(copy.Library.Folder) - copy.Start > MostGrowth) throw new Refused(429, "Your copy of the demo is full. Choose Start again to get a fresh one.");
         }
         http.Response.Headers[EndsHeader] = (copy?.Ends.ToUnixTimeMilliseconds() ?? 0).ToString(CultureInfo.InvariantCulture);
         if (copy is not null) http.RequestServices = new WithLibrary(http.RequestServices, copy.Library);
     }
+
+    private static Refused Busy() => new(503, "Many people are trying the demo at the moment, so you can only look around. Try to change something again later.");
+
+    private static long Size(string folder) => new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Exists ? f.Length : 0);
 
     private Copy Make(HttpContext http)
     {
@@ -86,10 +95,12 @@ public sealed class Demo : BackgroundService
         {
             RemoveEnded();
             if (_copies.Count >= MostCopies || _copies.Values.Count(c => c.Network == network) >= MostCopiesPerNetwork)
-                throw new Refused(503, "Many people are trying the demo at the moment, so you can only look around. Try to change something again later.");
-            var library = _shared.CopyTo(Path.Combine(_folder, Guid.NewGuid().ToString("N")));
+                throw Busy();
+            var folder = Path.Combine(_folder, Guid.NewGuid().ToString("N"));
+            if (!_shared.Blobs.HasRoom(Size(_shared.Folder))) throw Busy();
+            var library = _shared.CopyTo(folder);
             library.StartAs(ServerModes.Demo);
-            var copy = new Copy(library, network, _time.GetUtcNow() + Lasts);
+            var copy = new Copy(library, network, _time.GetUtcNow() + Lasts, Size(folder));
             var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
             _copies[token] = copy;
             http.Response.Cookies.Append(Cookie(http), token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = Security.IsSecure(http), Path = "/", MaxAge = Lasts });

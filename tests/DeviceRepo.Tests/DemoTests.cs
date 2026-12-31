@@ -208,6 +208,52 @@ public sealed class DemoTests : IDisposable
     }
 
     [Fact]
+    public async Task A_copy_cannot_grow_without_end()
+    {
+        var (http, id) = (Visitor(), Drive);
+        // Someone who makes many small changes never gets there.
+        for (var i = 0; i < DeviceRepo.Server.Demo.MostChanges; i++) await Write(http, id, "Small " + i);
+        http = Visitor();
+        var (file, done, answer) = (Shared.GetDevice(id).Lines[0].CurrentId, 0, HttpStatusCode.OK);
+        var text = Shared.GetText(Shared.GetRevision(file)).Text;
+        for (; done < DeviceRepo.Server.Demo.MostChanges && answer == HttpStatusCode.OK; done++)
+        {
+            using var saved = await http.PostAsJsonAsync($"/api/revisions/{file}/edit", new { text = text + "\n$ " + done + new string('x', 58_000), notes = "Longer" });
+            answer = saved.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, answer);
+        Assert.InRange(done, 20, DeviceRepo.Server.Demo.MostChanges - 1);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/devices/" + id)).StatusCode);
+        (await http.DeleteAsync("/api/demo")).EnsureSuccessStatusCode();
+        await Write(http, id, "Fresh");
+    }
+
+    [Fact]
+    public async Task Without_room_everyone_can_still_look_around()
+    {
+        var (http, id) = (Visitor(), Drive);
+        await Write(http, id, "Before");
+        Shared.Blobs.KeepFree = long.MaxValue;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await http.PatchAsJsonAsync("/api/devices/" + id, new { notes = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Visitor().PatchAsJsonAsync("/api/devices/" + id, new { notes = "x" })).StatusCode);
+        Assert.Single(Copies);
+        Assert.Equal("Before", await Notes(http, id));
+        Assert.Equal(HttpStatusCode.OK, (await Visitor().GetAsync("/api/devices")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Docker_is_told_that_a_demo_is_well()
+    {
+        File.Delete(Ready.Mark);
+        using var ready = ActivatorUtilities.CreateInstance<Ready>(Server.Services);
+        await ready.StartAsync(default);
+        for (var i = 0; i < 100 && !File.Exists(Ready.Mark); i++) await Task.Delay(50);
+        Assert.True(File.Exists(Ready.Mark));
+        await ready.StopAsync(default);
+        File.Delete(Ready.Mark);
+    }
+
+    [Fact]
     public async Task Other_sites_cannot_change_anything()
     {
         using var other = Server.CreateClient();

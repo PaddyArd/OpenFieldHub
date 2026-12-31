@@ -351,11 +351,11 @@ public sealed class Updates(Releases releases, IConfiguration settings, ILogger<
 
 /// <summary>
 /// Tells Docker that the server is well, by renewing a file while it listens and can read its library. Unlike a request to a port,
-/// this does not depend on the addresses and certificates that are set.
+/// this does not depend on the addresses and certificates that are set. A demo has no accounts, so it is well without them.
 /// </summary>
-internal sealed class Ready(Core.Storage.Repository repository, Accounts accounts, IHostApplicationLifetime life, ILogger<Ready> log) : BackgroundService
+public sealed class Ready(Core.Storage.Repository repository, Accounts accounts, IHostApplicationLifetime life, ILogger<Ready> log) : BackgroundService
 {
-    private static readonly string Mark = Path.Combine(Path.GetTempPath(), "device-repo-ready");
+    public static readonly string Mark = Path.Combine(Path.GetTempPath(), "device-repo-ready");
     public static bool Wanted => Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
     /// <summary>A container that starts again still has the file of the last time.</summary>
     public static void Clear() { if (Wanted) File.Delete(Mark); }
@@ -367,7 +367,7 @@ internal sealed class Ready(Core.Storage.Repository repository, Accounts account
         await started.Task.WaitAsync(stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
-            try { repository.GetSetting("library_id"); if (accounts.Any) File.WriteAllText(Mark, ""); }
+            try { repository.GetSetting("library_id"); if (accounts.Any || repository.IsDemo) File.WriteAllText(Mark, ""); }
             catch (Exception ex) { log.LogError(ex, "The library cannot be read."); }
             await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
