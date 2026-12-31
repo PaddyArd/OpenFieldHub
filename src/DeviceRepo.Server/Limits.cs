@@ -38,7 +38,7 @@ public sealed class Limits : IDisposable
     private static PartitionedRateLimiter<string> Buckets(int most, int perMinute) => PartitionedRateLimiter.Create<string, string>(from => RateLimitPartition.GetTokenBucketLimiter(from,
         _ => new TokenBucketRateLimiterOptions { TokenLimit = most, TokensPerPeriod = Math.Max(1, perMinute / 6), ReplenishmentPeriod = TimeSpan.FromSeconds(10), QueueLimit = 0 }));
 
-    private bool Applies(HttpContext http) => _library.IsCatalogue && http.IsVisitor();
+    private bool Applies(HttpContext http) => _library.IsDemo || _library.IsCatalogue && http.IsVisitor();
 
     public void CountRequest(HttpContext http) => Count(http, _requests);
     /// <summary>For zips and comparisons, which cost far more than other requests.</summary>

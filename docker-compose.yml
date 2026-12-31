@@ -12,8 +12,10 @@ services:
       # Creates the first administrator. Not used once there is one.
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Copy .env.example to .env and set ADMIN_PASSWORD}
-      # "workspace", "catalogue" or "private-catalogue".
+      # "workspace", "catalogue", "private-catalogue" or "demo".
       SERVER_MODE: ${SERVER_MODE:-workspace}
+      # Only for a demo: how long visitors keep what they changed.
+      DEMO_MINUTES: ${DEMO_MINUTES:-120}
       # Only for a reverse proxy in front of the server, and for the limits of a catalogue.
       TRUSTED_PROXY: ${TRUSTED_PROXY:-}
       CATALOGUE_NETWORKS: ${CATALOGUE_NETWORKS:-}

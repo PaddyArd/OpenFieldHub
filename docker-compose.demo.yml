@@ -1,0 +1,43 @@
+# A demo with made-up devices, for the internet. It needs no .env, and has nothing to do with a real library on the same computer:
+#   docker compose -f docker-compose.demo.yml up -d --build
+# The server guide explains it under "Run a demo".
+name: openfieldhub-demo
+services:
+  demo:
+    build:
+      context: .
+      target: server
+    image: openfieldhub-demo
+    ports:
+      # Only for the reverse proxy on this computer.
+      - "127.0.0.1:${DEMO_PORT:-18090}:8080"
+    environment:
+      SERVER_MODE: demo
+      # How long visitors keep what they changed.
+      DEMO_MINUTES: ${DEMO_MINUTES:-120}
+      # The address of the reverse proxy. The network below is fixed, so that it is always this one.
+      TRUSTED_PROXY: ${DEMO_TRUSTED_PROXY:-172.31.250.1}
+      PRIVACY_URL: ${DEMO_PRIVACY_URL:-}
+      # Of the memory below.
+      MIN_FREE_MB: "64"
+    # Everything is in memory, so nothing that visitors write reaches the disk or a backup, and they cannot fill the disk.
+    tmpfs:
+      - /data:size=512m,mode=0700,uid=1654,gid=1654
+      - /tmp:size=256m,mode=1777
+    read_only: true
+    networks: [demo]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    memswap_limit: 1500m
+    cpus: 1
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+networks:
+  demo:
+    ipam:
+      config:
+        - { subnet: 172.31.250.0/28, gateway: 172.31.250.1 }

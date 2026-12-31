@@ -11,13 +11,16 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Server.Kestrel", LogLevel.Error);
 var data = Path.GetFullPath(builder.Configuration["DATA_DIR"] ?? "data");
 var maxUpload = (long.TryParse(builder.Configuration["MAX_UPLOAD_MB"], out var mb) ? mb : 512) * 1024 * 1024;
+var isDemo = builder.Configuration["SERVER_MODE"]?.Trim().ToLowerInvariant() == ServerModes.Demo;
+// Nobody signs up for a demo, and it needs nothing from GitHub.
+if (isDemo) (builder.Configuration["SIGN_UP"], builder.Configuration["UPDATE_CHECK"]) = ("off", "off");
 builder.Services.AddSingleton(_ => new Https(Path.Combine(data, "https"), builder.Configuration));
 builder.WebHost.ConfigureKestrel(k => { k.Limits.MaxRequestBodySize = maxUpload; k.Limits.MaxConcurrentConnections = 2000; k.AddServerHeader = false; k.ApplicationServices.GetRequiredService<Https>().Listen(k); });
 builder.Services.Configure<FormOptions>(f => f.MultipartBodyLengthLimit = maxUpload);
 builder.Services.AddSingleton(_ =>
 {
     Directory.CreateDirectory(data);
-    var opened = new Repository(Path.Combine(data, "library"), isServer: true);
+    var opened = isDemo ? Demo.MakeLibrary(data) : new Repository(Path.Combine(data, "library"), isServer: true);
     opened.Blobs.KeepFree = (long.TryParse(builder.Configuration["MIN_FREE_MB"], out var least) ? least : 1024) * 1024 * 1024;
     return opened;
 });
@@ -39,6 +42,7 @@ builder.Services.AddSingleton(ReleaseKey.Own);
 builder.Services.AddSingleton<Releases>();
 builder.Services.AddSingleton<Updates>();
 builder.Services.AddHostedService(s => s.GetRequiredService<Updates>());
+if (isDemo) { builder.Services.AddSingleton<Demo>(); builder.Services.AddHostedService(s => s.GetRequiredService<Demo>()); }
 if (Ready.Wanted) builder.Services.AddHostedService<Ready>();
 builder.Services.AddResponseCompression();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -76,11 +80,12 @@ var app = builder.Build();
 var log = app.Logger;
 var accounts = app.Services.GetRequiredService<Accounts>();
 // Opens the library now, so that a damaged one stops the start and not the first visitor.
-var library = app.Services.GetRequiredService<Repository>();
-try { library.StartAs(ServerModes.Read(builder.Configuration["SERVER_MODE"])); app.Services.GetRequiredService<SignUpSettings>(); app.Services.GetRequiredService<Catalogues>(); }
+Repository library;
+try { library = app.Services.GetRequiredService<Repository>(); library.StartAs(ServerModes.Read(builder.Configuration["SERVER_MODE"])); app.Services.GetRequiredService<SignUpSettings>(); app.Services.GetRequiredService<Catalogues>(); }
 catch (DeviceRepoException ex) { log.LogCritical("{Reason}", ex.Message); return 1; }
 
-if (!accounts.Any)
+// A demo has no accounts at all.
+if (!accounts.Any && !isDemo)
 {
     var (name, password) = (builder.Configuration["ADMIN_USERNAME"], builder.Configuration["ADMIN_PASSWORD"]);
     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrEmpty(password))
@@ -108,7 +113,8 @@ app.MapUpdates();
 app.MapManagement();
 app.MapVersions();
 app.MapSnapshots(data);
-app.MapFallback("/api/{**rest}", () => Results.Json(new { error = "There is nothing at this address." }, statusCode: 404)).InCatalogue(Level.Visitor);
+if (isDemo) app.MapDemo();
+app.MapFallback("/api/{**rest}", () => Results.Json(new { error = "There is nothing at this address." }, statusCode: 404)).InCatalogue(Level.Visitor).InDemo();
 // The page finds its files beside itself, so UsePage only serves it at its own address. The way back is relative too, because a proxy can have the server under a path.
 app.MapFallback("/{**rest:nonfile}", (string? rest) => Results.Redirect(string.Concat(Enumerable.Repeat("../", (rest ?? "").Count(c => c == '/'))) is { Length: > 0 } up ? up : "./"));
 log.LogInformation("OpenFieldHub {Version}, a {Mode}, data in {Folder}", Security.Version, library.IsCatalogue && !library.IsOpenToAnyone ? "catalogue for people with an account" : library.Mode, data);
