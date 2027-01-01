@@ -75,14 +75,16 @@ public sealed class CatalogueClient : IDisposable
     }
 
     /// <summary>
-    /// Copies the current files of a device. The library checks each one itself, and nothing comes over as Internal Verified, because that
+    /// Copies the current files of a device, each with its latest community variant. The library checks each one itself, and nothing comes over as Internal Verified, because that
     /// is a word of the administrators there. What was said there is kept as a note.
     /// </summary>
     /// <param name="extras">Whether to copy pictures and manuals as well.</param>
     public async Task<CopyReport> CopyAsync(Repository library, string id, bool extras, string author, bool mayPutBack, CancellationToken ct = default)
     {
         var there = await GetDeviceAsync(id, ct);
-        var files = there.Lines.Select(l => (Line: l, Revision: l.Revisions.FirstOrDefault(r => r.Id == l.CurrentId))).Where(f => f.Revision is not null).ToList();
+        // The current file, and the latest community variant of the same version.
+        var files = there.Lines.SelectMany(l => l.Revisions.Where(r => r.Id == l.CurrentId)
+            .SelectMany(c => l.Revisions.Where(r => r.Id != c.Id && r.Origin == Origins.Modified && r.SourceVersion == c.SourceVersion && l.EndIds?.Contains(r.Id) == true).Take(1).Prepend(c)).Select(r => (Line: l, Revision: (Revision?)r))).ToList();
         if (files.Count is 0 or > MostFiles) throw new DeviceRepoException("This device has no files that can be copied.");
         var (results, problems) = (new List<ImportResult>(), new List<string>());
         foreach (var (line, r) in files)
@@ -95,7 +97,7 @@ public sealed class CatalogueClient : IDisposable
             var edited = r.Origin == Origins.Modified;
             var result = library.Import([new InputFile(name, data)], new ImportOptions
             {
-                Author = author, MayPutBack = mayPutBack, Variant = line.Variant, Modified = edited, Vendor = there.Device.Vendor, Model = there.Device.Model, Ident = there.Device.Ident,
+                Author = author, MayPutBack = mayPutBack, Variant = line.Variant, Modified = edited, Community = r.CommunityMajor > 0 ? (r.CommunityMajor, r.CommunityMinor, r.CommunityBase) : null, Vendor = there.Device.Vendor, Model = there.Device.Model, Ident = there.Device.Ident,
                 Notes = $"Copied from {_catalogue.Url} on {DateTimeOffset.UtcNow:yyyy-MM-dd}, where it was {TrustStates.Label(state)}. SHA-256 {r.Sha256}",
             }).Single();
             results.Add(result);

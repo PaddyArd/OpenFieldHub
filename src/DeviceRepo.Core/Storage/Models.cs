@@ -46,6 +46,14 @@ public sealed record Revision
     public List<string> MergedIds { get; init; } = [];
     public string? Model { get; init; }
     public string? VendorRevision { get; init; }
+    /// <summary>The number that an edited file gets here, beside the vendor's own. Zero for files as supplied.</summary>
+    public int CommunityMajor { get; init; }
+    public int CommunityMinor { get; init; }
+    /// <summary>The <see cref="SourceVersion"/> of the vendor's file that an edited one was made from. Each has a count of its own.</summary>
+    public string? CommunityBase { get; init; }
+    public string? CommunityVersion => CommunityMajor > 0 ? $"{CommunityMajor}.{CommunityMinor}" : null;
+    /// <summary>What edits of this file are counted under: the vendor's version, or a date if the file states none.</summary>
+    public string? SourceVersion => Origin == Origins.Modified ? CommunityBase : VendorRevision is null ? FileDate ?? $"{Repository.DateLabel}{CreatedAt.UtcDateTime:yyyy-MM-dd}" : VendorRevision[..Math.Min(VendorRevision.Length, 100)];
     public string? FileDate { get; init; }
     /// <summary>An older vendor release that was added after a newer one, so it never becomes the current file.</summary>
     public bool Historical { get; init; }
@@ -121,8 +129,17 @@ public sealed record Facet(string Value, int Count);
 /// <summary>The values to filter by, each with the number of devices left if it is chosen.</summary>
 public sealed record Facets(List<Facet> Formats, List<Facet> Vendors, List<Facet> Networks, List<Facet> Categories, List<Facet> Languages, int Total, int Conflicts, int Modified, int WithPicture, int WithDocument, int Offline, List<Facet> Trust);
 
-/// <summary>The history of one variant in one language.</summary>
-public sealed record RevisionLine(string Variant, string Language, string CurrentId, bool Conflict, List<string> HeadIds, List<Revision> Revisions);
+/// <summary>
+/// The files of one variant in one language, with the latest version of the vendor first. Each version has the vendor's own file first and
+/// then its community variants, the newest first.
+/// </summary>
+/// <param name="CurrentId">The vendor's file of the latest version, or the latest edit if there is no file of the vendor.</param>
+/// <param name="HeadIds">In a conflict, the edits to choose from. Otherwise the current file.</param>
+public sealed record RevisionLine(string Variant, string Language, string CurrentId, bool Conflict, List<string> HeadIds, List<Revision> Revisions)
+{
+    /// <summary>The latest edit for each version of the vendor.</summary>
+    public List<string> EndIds { get; init; } = [];
+}
 public sealed record DeviceDetail(Device Device, List<RevisionLine> Lines, List<Attachment> Pictures, List<Attachment> Documents)
 {
     /// <summary>Where each file comes from and what it fits, by the ID of its revision.</summary>
@@ -146,6 +163,10 @@ public sealed record ImportOptions
     public string? Ident { get; init; }
     public string? VendorRevision { get; init; }
     public bool Modified { get; init; }
+    /// <summary>For a modified file: whether its community number goes up by a major one.</summary>
+    public bool Major { get; init; }
+    /// <summary>For a modified file that has a community number elsewhere. It keeps that one if it is free here.</summary>
+    public (int Major, int Minor, string? Base)? Community { get; init; }
     /// <summary>Whether a file may bring back a device or a revision that was deleted. On a server only administrators may, apart from what the author deleted.</summary>
     public bool MayPutBack { get; init; } = true;
 }

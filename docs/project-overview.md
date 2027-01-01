@@ -29,6 +29,7 @@ OpenFieldHub gives a team one library that says which file is which, keeps every
 | Native apps for Windows and Linux | Installed programs, without Docker or a separate runtime |
 | Work without a network and sync later | The app has its own library and merges changes with the server |
 | Choose what is offline | Details are always synced. Files are kept by choice or fetched when opened. |
+| Edited files beside the vendor's | Grouped by the vendor's version, each with a community version of its own. The vendor's latest file is the default. |
 | Language versions under one entry | `.gse`, `.gsg` and others are variants of one device |
 | Common device file types | Ten file types are read, and others can be stored |
 | Search and filter | By vendor, device type, file type, network, language and state |

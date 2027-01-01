@@ -1,4 +1,4 @@
-import { h, fill, supporting, icon, button, iconButton, get, download, dialog, select, language, date, plural, deviceName, block, toast, confirm, api, pill, formatIcon } from './ui.js';
+import { versionTree, tickedVersions, check, h, fill, supporting, icon, button, iconButton, get, download, dialog, select, language, date, plural, deviceName, community, block, toast, confirm, api, pill, formatIcon } from './ui.js';
 import { navigate, state } from './main.js';
 import { addToProject } from './projects.js';
 import { downloadRevision } from './device.js';
@@ -101,7 +101,7 @@ export async function browse(params) {
     fill(detail, h('div', { class: 'row' }, h('h2', { class: 'grow' }, deviceName(d)), iconButton('Close', 'close', () => { selected = null; layout(); drawList(); })),
       d.pictureSha && h('div', { class: 'pic' }, h('img', { src: 'api/blobs/' + d.pictureSha, alt: 'Picture of ' + deviceName(d) })),
       block([['Vendor', d.vendor, 'wide'], ['Model', d.model, 'wide'], ['Ident number', d.ident, 'mono'], ['Format', pill(d.format)], ['Device type', d.category], ['Network', d.network], data.device.notes && ['Notes', h('span', { class: 'pre' }, data.device.notes), 'wide']]),
-      h('h3', null, plural(files.length, 'current file')), files.map(({ l, r }) => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'mono pre' }, r.fileName), h('div', { class: 'small muted' }, [language(l.language), r.vendorRevision, plural(l.revisions.length, 'revision')].filter(Boolean).join(', ')), trustBadge(data.trust[r.id].state)),
+      h('h3', null, plural(files.length, 'current file')), files.map(({ l, r }) => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'mono pre' }, r.fileName), h('div', { class: 'small muted' }, [language(l.language), r.vendorRevision, community(r), plural(l.revisions.length, 'revision')].filter(Boolean).join(', ')), trustBadge(data.trust[r.id].state)),
         iconButton('Download ' + r.fileName, 'download', () => downloadRevision(r, data)))),
       [['Manuals and documents', data.documents.filter(a => !a.url)], ['Links', data.documents.filter(a => a.url)]].map(([title, list]) => list.length > 0 && [h('h3', null, title), list.map(a => h('div', null, a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.caption ?? a.url) : h('a', { href: '#/read/' + a.id }, a.caption ?? a.fileName)))]),
       h('div', { class: 'row' }, h('a', { class: 'button', href: '#/device/' + d.id }, icon('open'), 'Open device'), state.projects && button('Add to project', () => addToProject({ deviceIds: [d.id] }), { icon: 'project' })));
@@ -129,10 +129,12 @@ export async function exportDialog(deviceIds, params, total) {
   const many = k => params.getAll(k);
   const query = deviceIds ? null : { text: params.get('text'), formats: many('format'), vendors: many('vendor'), networks: many('network'), categories: many('category'), languages: many('language'), trust: many('trust'), withPicture: params.has('picture'), withDocument: params.has('document'), modifiedOnly: params.has('modified'), conflictsOnly: params.has('conflicts'), deletedOnly: params.has('deleted') };
   const extras = await api('POST', '/export/supporting', { deviceIds, query });
+  const lines = deviceIds?.length === 1 ? (await get('/devices/' + deviceIds[0])).lines : [];
+  const tree = versionTree(lines, lines.map(l => l.currentId));
   return dialog({
     title: deviceIds ? `Export ${plural(deviceIds.length, 'device')}` : `Export this result, ${plural(total, "device")}`, action: 'Export',
     body: [select('Folders', 'flat', [['', 'One folder per vendor and device'], ['1', 'All files in one folder, for import into an engineering tool']], ''),
-      select('Revisions', 'all', [['', 'Only the current files'], ['1', 'Every revision']], ''), supporting(extras)],
-    submit: v => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, pictures: !!v.pictures, documents: !!v.documents }),
+      tree, deviceIds?.length !== 1 && check('Also older vendor versions and community variants', 'all'), supporting(extras)],
+    submit: (v, form) => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, revisionIds: tree && tickedVersions(form), pictures: !!v.pictures, documents: !!v.documents }),
   });
 }

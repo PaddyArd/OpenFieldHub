@@ -74,8 +74,22 @@ internal sealed class DeviceView : UserControl, IRefreshable
     {
         var head = Head(Wrap(Text(l.Variant.Length > 0 ? l.Variant : "File", "h2"), Tag(Language(l.Language)), l.Conflict ? Tag("Conflict", "bad") : null, Text(Plural(l.Revisions.Count, "revision"), "muted small")), Ui.Button("Add revision", () => AddRevision(l), "upload"));
         var body = new StackPanel();
-        if (l.Conflict) body.Children.Add(Note("error", "This file was changed in two places at the same time. Compare the versions, then choose the one to keep. The other stays in the history."));
-        foreach (var r in l.Revisions)
+        if (l.Conflict) body.Children.Add(Note("error", "Two people changed the same version at the same time. Compare the versions, then choose the one to keep. The other stays in the history."));
+        foreach (var version in l.Revisions.GroupBy(r => r.SourceVersion))
+        {
+            var (files, edits) = (version.Where(r => r.Origin != Origins.Modified).ToList(), version.Where(r => r.Origin == Origins.Modified).ToList());
+            var heading = Wrap(Text(VendorVersion(version.Key), "h2"), files.Count == 0 ? Text("The vendor's file is not in the library", "muted small") : null);
+            heading.Margin = new Thickness(14, 12, 10, 4);
+            body.Children.Add(heading);
+            foreach (var r in files) body.Children.Add(Entry(r));
+            if (edits.Count == 0) continue;
+            var variants = new StackPanel { Margin = new Thickness(26, 0, 0, 0), Children = { new Border { Padding = new Thickness(14, 9, 10, 2), Child = Text("Community variants", "muted small") } } };
+            foreach (var r in edits) variants.Children.Add(Entry(r));
+            body.Children.Add(variants);
+        }
+        return Panel(head, body);
+
+        Panel Entry(Revision r)
         {
             var isCurrent = r.Id == l.CurrentId;
             var choice = l.Conflict && l.HeadIds.Contains(r.Id);
@@ -83,7 +97,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
             tick.IsCheckedChanged += (_, _) => { if (tick.IsChecked == true) _compare.Add(r.Id); else _compare.Remove(r.Id); compare.IsVisible = _compare.Count == 2; };
             ToolTip.SetTip(tick, "Tick two revisions to compare them");
             var facts = Join("  ·  ", r.VendorRevision is null ? null : "Revision " + r.VendorRevision, r.FileDate, Size(r.Size), Date(r.CreatedAt), r.Author);
-            var text = Col(2, Wrap(tick, isCurrent && !l.Conflict ? Tag("Current", "current") : null, choice ? Tag("Choose", "bad") : null, r.Origin == Origins.Modified ? Tag("Edited") : r.Historical ? Tag("Older release") : null, TrustTag(_trust[r.Id].State), Here(r.Sha256)),
+            var text = Col(2, Wrap(tick, isCurrent && !choice ? Tag("Current", "current") : null, choice ? Tag("Choose", "bad") : null, r.Origin == Origins.Modified ? Tag(r.CommunityVersion is { } own ? "Community v" + own : "Edited") : null, TrustTag(_trust[r.Id].State), Here(r.Sha256)),
                 Text(facts, "muted small", true), r.Notes is null ? null : Text(r.Notes, wrap: true), r.Warning is null ? null : Text(r.Warning, "muted small", true), TrustDetails(_trust[r.Id]));
             var acts = Head(text,
                 choice ? Ui.Button("Keep this one", () => { Repo.ResolveConflict(r.Id, null, _main.State.Author); Refresh(); }, null, "primary") : null,
@@ -91,15 +105,14 @@ internal sealed class DeviceView : UserControl, IRefreshable
                 Ui.Button("Source", async () => { if (await TrustDialogs.Set(this, _main.State, _trust[r.Id].State, _trust[r.Id].Note, false, (s, n) => Repo.SetTrust([r.Id], s, n, _main.State.Author, _main.State.MayVerify))) Refresh(); }, null, "plain", "Say where this file comes from"),
                 Ui.Button("Fits", async () => { if (await TrustDialogs.Fits(this, r, _trust[r.Id], c => Repo.SetCompatibility(r.Id, c, _main.State.Author))) Refresh(); }, null, "plain", "Enter the bus revision and firmware that this file is for"),
                 Ui.Button("Save as", () => Dialogs.SaveRevision(_main, r), null, "plain"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [], [r.Id]), null, "plain"),
-                !isCurrent && !l.Conflict ? Ui.Button("Restore", () => { Repo.Restore(r.Id, _main.State.Author); _main.Toast("Restored as the current revision."); Refresh(); }, null, "plain") : null,
+                r.Origin == Origins.Modified && !l.EndIds.Contains(r.Id) && !l.Conflict ? Ui.Button("Restore", () => { Repo.Restore(r.Id, _main.State.Author); _main.Toast("Restored as the latest variant of its version."); Refresh(); }, null, "plain") : null,
                 Ui.Button(null, async () => { if (await Dialogs.Confirm(this, "Delete this revision?", $"{r.FileName} from {Date(r.CreatedAt)} will leave the history.{InBin}", "Delete")) { Repo.DeleteRevision(r.Id, _main.State.Author); Refresh(); } }, "trash", "plain", "Delete this revision"));
             var item = new Border { Padding = new Thickness(11, 9, 10, 9), BorderThickness = new Thickness(3, 0, 0, 1), Child = acts };
             item[!Border.BorderBrushProperty] = Resource("Line");
             var bar = new Border { Width = 3, HorizontalAlignment = HorizontalAlignment.Left };
             if (isCurrent) bar[!Border.BackgroundProperty] = Resource("Accent");
-            body.Children.Add(new Panel { Children = { item, bar } });
+            return new Panel { Children = { item, bar } };
         }
-        return Panel(head, body);
     }
 
     /// <summary>The lines about source and compatibility below a revision.</summary>
@@ -246,10 +259,12 @@ internal sealed class DeviceView : UserControl, IRefreshable
         if (await OpenFiles(this, "Add a revision", false) is not [var file]) return;
         var notes = Input(lines: 3);
         var ours = new CheckBox { Content = "This file was changed by us, not released by the vendor" };
-        if (await Dialogs.Form(this, "Add a revision", Col(12, Text(file.Name, "mono"), Field("What changed?", notes), ours), "Add", () =>
+        var (number, major) = CommunityChoice(l, null);
+        number?.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(CheckBox.IsChecked)) { Source = ours });
+        if (await Dialogs.Form(this, "Add a revision", Col(12, Text(file.Name, "mono"), Field("What changed?", notes), ours, number), "Add", () =>
         {
             if (string.IsNullOrWhiteSpace(notes.Text)) throw new DeviceRepoException("Say what changed in the revision notes.");
-            var result = Repo.Import([file], new ImportOptions { DeviceId = _id, Variant = l.Variant, Notes = notes.Text, Modified = ours.IsChecked == true, Author = _main.State.Author })[0];
+            var result = Repo.Import([file], new ImportOptions { DeviceId = _id, Variant = l.Variant, Notes = notes.Text, Modified = ours.IsChecked == true, Major = major(), Author = _main.State.Author })[0];
             if (result.Status is ImportStatus.Failed or ImportStatus.Duplicate) throw new DeviceRepoException(result.Message!);
         })) Refresh();
     }

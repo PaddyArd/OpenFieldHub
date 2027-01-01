@@ -1,4 +1,4 @@
-import { h, supporting, check, icon, button, iconButton, get, api, dialog, confirm, field, select, date, size, plural, deviceName, block, toast, fileInput, files, download, pill } from './ui.js';
+import { h, versionTree, tickedVersions, supporting, check, icon, button, iconButton, get, api, dialog, confirm, field, select, date, size, plural, deviceName, community, block, toast, fileInput, files, download, pill } from './ui.js';
 import { navigate, refresh, state } from './main.js';
 import { versionPanel, saveVersion, askToDelete, requestNotes } from './versions.js';
 import { firmwareTag, trustBadge, trustLabel } from './trust.js';
@@ -45,10 +45,15 @@ async function fromPlc(file) {
 /** Adds devices or exact revisions to a project that the user picks. */
 export async function addToProject(what) {
   const list = (await get('/projects')).filter(p => p.canEdit);
+  const order = l => l.language === 'default' ? 0 : l.language === 'en' ? 1 : 2;
+  // Like the server, one file of each variant: the one without a language, or else the English one.
+  const lines = what.deviceIds?.length !== 1 ? [] : (await get('/devices/' + what.deviceIds[0])).lines;
+  const tree = versionTree(lines, Object.values(Object.groupBy(lines, l => l.variant.toLowerCase())).map(g => g.sort((a, b) => order(a) - order(b))[0].currentId));
   let id = list[0]?.project.id;
-  if (!list.length) id = (await create())?.id;
+  if (!list.length && !tree) id = (await create())?.id;
   else {
-    const v = await dialog({ title: 'Add to project', action: 'Add', body: [select('Project', 'id', [...list.map(({ project: p }) => [p.id, [p.name, p.number].filter(Boolean).join(', ')]), ['new', 'New project…']], id), what.deviceIds && h('p', { class: 'muted small' }, 'The current file of each device is added, and stays the same until you update it in the project.')], submit: async x => x.id });
+    const v = await dialog({ title: 'Add to project', action: 'Add', body: [select('Project', 'id', [...list.map(({ project: p }) => [p.id, [p.name, p.number].filter(Boolean).join(', ')]), ['new', 'New project…']], id ?? 'new'), tree, what.deviceIds && h('p', { class: 'muted small' }, tree ? 'The files stay the same until you update them in the project.' : 'The latest vendor version of each device is added, and stays the same until you update it in the project. To choose another version, open the device.')],
+      submit: async (x, form) => { if (tree) what = { revisionIds: tickedVersions(form) }; return x.id; } });
     if (!v) return;
     id = v === 'new' ? (await create())?.id : v;
   }
@@ -76,7 +81,7 @@ export async function project(params, id) {
   const groups = Object.values(Object.groupBy(items.filter(f => f.choiceGroup), f => f.choiceGroup));
   const row = f => h('tr', null, canEdit && h('td', { class: 'tight' }, h('input', { type: 'checkbox', 'aria-label': 'Select ' + f.item.fileName, onchange: e => { e.target.checked ? picked.add(f.item.id) : picked.delete(f.item.id); remove.disabled = !picked.size; } })),
     h('td', { class: 'name' }, f.device ? [h('a', { class: 'device-name', href: '#/device/' + f.device.id }, deviceName(f.device)), h('span', { class: 'small muted' }, f.device.vendor)] : h('span', { class: 'muted' }, 'Made for this project')), h('td', { class: 'tight' }, f.device && pill(f.device.format)), h('td', { class: 'line' }, h('a', { class: 'mono pre', href: `api/projects/${id}/items/${f.item.id}/file`, title: 'Download' }, f.item.fileName)),
-    h('td', { class: 'small' }, f.revision ? [f.revision.vendorRevision, date(f.revision.createdAt)].filter(Boolean).join(', ') : size(f.item.size), ' ', f.revision?.origin === 'modified' && h('span', { class: 'tag' }, 'Edited')), h('td', { class: 'tight' }, f.trust && trustBadge(f.trust.state)),
+    h('td', { class: 'small' }, f.revision ? [f.revision.vendorRevision, community(f.revision), date(f.revision.createdAt)].filter(Boolean).join(', ') : size(f.item.size), ' ', f.revision?.origin === 'modified' && h('span', { class: 'tag' }, 'Edited')), h('td', { class: 'tight' }, f.trust && trustBadge(f.trust.state)),
     h('td', null, f.device && h('div', { class: 'row nowrap' }, firmwareTag(f), canEdit && iconButton(f.item.installed ? 'Change the installed firmware' : 'Enter the installed firmware', 'edit', () => installed(id, f)))),
     h('td', { class: 'hide-s' }, h('div', { class: 'row' }, h('span', { class: 'pre' }, f.item.note), canEdit && iconButton(f.item.note ? 'Edit note' : 'Add a note', 'edit', async () => { if (await dialog({ title: 'Note', body: field('For example the station or cabinet', 'notes', f.item.note, { rows: 2 }), submit: v => api('POST', `/projects/${id}/items/${f.item.id}/note`, v) })) refresh(); }))),
     h('td', { class: 'tight' }, f.newer && [h('a', { class: 'small', href: `#/compare?left=${f.item.revisionId}&right=${f.newer.id}` }, 'What changed'), ' ', canEdit && button('Update', async () => { await api('POST', `/projects/${id}/update`, { itemIds: [f.item.id] }); refresh(); })]));

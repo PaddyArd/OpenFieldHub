@@ -24,10 +24,11 @@ public sealed class MirrorTests : IDisposable
 
     private static string[] Files(string folder) => [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal)];
     private string Add(params InputFile[] files) => _repo.Import([.. files], new ImportOptions()).First(r => r.DeviceId is not null).DeviceId!;
-    private void Edit(string device, string line)
+    /// <summary>The vendor's next file of the device. An edited file would not become the current one, which is what is copied.</summary>
+    private void Release(string device, string line)
     {
-        var current = _repo.GetDevice(device).Lines[0].CurrentId;
-        _repo.SaveText(current, _repo.GetText(_repo.GetRevision(current)).Text + line + "\r\n", "Changed", "pat");
+        var current = _repo.GetRevision(_repo.GetDevice(device).Lines[0].CurrentId);
+        _repo.Import([new InputFile(current.FileName, Samples.Bytes(_repo.GetText(current).Text + line + "\r\n"))], new ImportOptions());
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public sealed class MirrorTests : IDisposable
     {
         var id = Add(Samples.GsdFile());
         Update();
-        Edit(id, "; two");
+        Release(id, "; two");
         Assert.Equal((1, 1, 0), Counts(Update()));
         Assert.Contains("; two", File.ReadAllText(Path.Combine(_gsd, "EXWO0ABC.gsd")));
         File.Delete(Path.Combine(_gsd, "EXWO0ABC.gsd")); // deleted by hand: comes back
@@ -84,7 +85,7 @@ public sealed class MirrorTests : IDisposable
         var time = File.GetLastWriteTimeUtc(copy);
         var bytes = File.ReadAllBytes(copy); bytes[^1] = (byte)'#';
         File.WriteAllBytes(copy, bytes); File.SetLastWriteTimeUtc(copy, time.AddSeconds(5));
-        Edit(id, "; two");
+        Release(id, "; two");
         for (var i = 0; i < 2; i++) Assert.Contains("was changed in the folder", Assert.Single(Update().Problems));
         Assert.Equal(bytes, File.ReadAllBytes(copy));
         _repo.SetDeviceDeleted(id, true, null);
@@ -114,7 +115,7 @@ public sealed class MirrorTests : IDisposable
         Assert.Equal(["2/same.gsd", "same.gsd"], Files(_gsd));
         var before = File.ReadAllText(Path.Combine(_gsd, "2", "same.gsd"));
         var (inNumbered, other) = before.Contains("Pump 2") ? (second, first) : (first, second);
-        Edit(inNumbered, "; two"); Update();
+        Release(inNumbered, "; two"); Update();
         Assert.EndsWith("; two\r\n", File.ReadAllText(Path.Combine(_gsd, "2", "same.gsd")));
         // The remaining file stays where tools already look for it.
         _repo.SetDeviceDeleted(other, true, null); Update();
@@ -149,7 +150,7 @@ public sealed class MirrorTests : IDisposable
         Assert.Empty(Files(_docs));
 
         // A newer revision whose contents have not arrived yet.
-        Edit(id, "; two");
+        Release(id, "; two");
         var sha = _repo.GetDevice(id).Lines[0].Revisions[0].Sha256;
         var stored = Path.Combine(_folder["library"], "blobs", sha[..2], sha);
         File.Move(stored, stored + ".x");
@@ -187,11 +188,11 @@ public sealed class MirrorTests : IDisposable
         var id = Add(Samples.GsdFile());
         Update();
         var before = File.ReadAllText(_folder["mirror.json"]);
-        Edit(id, "; two"); Update();
+        Release(id, "; two"); Update();
         // As if the app stopped between writing the file and the list, when the list names both contents.
         var (old, now) = (_repo.GetDevice(id).Lines[0].Revisions[1].Sha256, _repo.GetDevice(id).Lines[0].Revisions[0].Sha256);
         File.WriteAllText(_folder["mirror.json"], before.Replace($"\"Sha256\":\"{old}\",\"Before\":null", $"\"Sha256\":\"{now}\",\"Before\":\"{old}\""));
-        Edit(id, "; three");
+        Release(id, "; three");
         Assert.Equal((1, 1, 0), Counts(Update()));
         Assert.EndsWith("; three\r\n", File.ReadAllText(Path.Combine(_gsd, "EXWO0ABC.gsd")));
     }

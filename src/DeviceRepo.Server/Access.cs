@@ -69,7 +69,7 @@ internal static class Access
     public static Revision ForVisitor(Revision r) => new()
     {
         Id = r.Id, DeviceId = r.DeviceId, Variant = r.Variant, Language = r.Language, FileName = r.FileName, Sha256 = r.Sha256, Size = r.Size, Origin = r.Origin, CreatedAt = r.CreatedAt,
-        ParentId = r.ParentId, MergedIds = r.MergedIds, Model = r.Model, VendorRevision = r.VendorRevision, FileDate = r.FileDate, Historical = r.Historical, IsText = r.IsText,
+        ParentId = r.ParentId, MergedIds = r.MergedIds, Model = r.Model, VendorRevision = r.VendorRevision, CommunityMajor = r.CommunityMajor, CommunityMinor = r.CommunityMinor, CommunityBase = r.CommunityBase, FileDate = r.FileDate, Historical = r.Historical, IsText = r.IsText,
         Warning = r.Warning, Properties = r.Properties, ImageNames = r.ImageNames,
     };
 

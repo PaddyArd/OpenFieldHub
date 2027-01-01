@@ -65,7 +65,7 @@ public sealed partial class Repository
 
         var (found, certain) = type.Format == FormatCodes.Eds ? FindEds(type) : FindGsd(type);
         found = [.. found.DistinctBy(f => f.Revision.Sha256)];
-        var options = found.Select(f => new PlcOption(string.Join(", ", new[] { f.Revision.FileName, f.Device.Vendor, f.Revision.Model ?? f.Device.Model, f.Revision.VendorRevision, f.Revision.Origin == Origins.Modified ? "edited" : null }.Where(v => v is not null)), f.Revision.Id)).ToList();
+        var options = found.Select(f => new PlcOption(string.Join(", ", new[] { f.Revision.FileName, f.Device.Vendor, f.Revision.Model ?? f.Device.Model, f.Revision.VendorRevision, f.Revision.Origin != Origins.Modified ? null : f.Revision.CommunityVersion is { } own ? $"community v{own} from {f.Revision.CommunityBase}" : "edited" }.Where(v => v is not null)), f.Revision.Id)).ToList();
         if (files.FirstOrDefault(f => f.Name.Equals(type.FileName, StringComparison.OrdinalIgnoreCase)) is { } own)
         {
             // The file inside the project is the one it was made with.

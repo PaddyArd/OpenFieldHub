@@ -106,7 +106,7 @@ internal sealed class VersionView : UserControl
     private static Control Line(ProjectFile f, int index)
     {
         var row = new Border { Padding = new Thickness(14, 7), Child = Col(2, Text(f.Device is null ? "Made for this project" : Join(" ", f.Device.Vendor, Name(f.Device)), f.Device is null ? "muted" : "", true),
-            Wrap(Text(f.Item.FileName, "mono"), f.Device is null ? null : Pill(f.Device.Format), Text(f.Revision is null ? Size(f.Item.Size) : Join(", ", f.Revision.VendorRevision, Date(f.Revision.CreatedAt)), "muted small"), FirmwareTag(f)),
+            Wrap(Text(f.Item.FileName, "mono"), f.Device is null ? null : Pill(f.Device.Format), Text(f.Revision is null ? Size(f.Item.Size) : Join(", ", f.Revision.VendorRevision, Community(f.Revision), Date(f.Revision.CreatedAt)), "muted small"), FirmwareTag(f)),
             f.Item.Note is null ? null : Text(f.Item.Note, "small", true)) };
         if (index % 2 == 0) row[!Border.BackgroundProperty] = Resource("Window");
         return row;

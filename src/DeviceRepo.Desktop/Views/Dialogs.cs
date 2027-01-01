@@ -183,31 +183,90 @@ internal static class Dialogs
     public static async Task AddToProject(MainWindow main, IReadOnlyCollection<string> devices, IReadOnlyCollection<string> revisions)
     {
         var repo = main.State.Repository;
-        var id = await PickProject(main, "Add to project", "Add", devices.Count > 0 ? "The current file of each device is added, and stays the same until you update it in the project." : null);
+        var device = devices.Count == 1 ? repo.GetDevice(devices.First()) : null;
+        var (versions, read) = device is null ? default : VersionTree(device.Lines, [.. Repository.ForProject(device).Select(l => l.CurrentId)]);
+        var id = await PickProject(main, "Add to project", "Add", devices.Count == 0 ? null : versions is not null ? "The files stay the same until you update them in the project."
+            : "The latest vendor version of each device is added, and stays the same until you update it in the project. To choose another version, open the device.", versions, () => { if (versions is not null) (devices, revisions) = ([], read()); });
         if (id is null) return;
         var added = repo.AddDevicesToProject(id, devices, main.State.Viewer) + repo.AddRevisionsToProject(id, revisions, main.State.Viewer);
         main.Toast(added > 0 ? $"{Plural(added, "file")} added to the project." : "These files are already in the project.");
     }
 
-    public static async Task<string?> PickProject(MainWindow main, string title, string action, string? note = null)
+    public static async Task<string?> PickProject(MainWindow main, string title, string action, string? note = null, Control? more = null, Action? check = null)
     {
         var list = main.State.Repository.ListProjects(main.State.Viewer).Where(p => p.CanEdit).ToList();
-        if (list.Count == 0) return (await NewProject(main))?.Id;
-        var choice = Choice([.. list.Select(p => ((string?)p.Project.Id, Join(", ", p.Project.Name, p.Project.Number))), (null, "New project…")], list[0].Project.Id);
-        if (!await Form(main, title, Col(10, Field("Project", choice), note is null ? null : Text(note, "muted small", true)), action, () => { })) return null;
+        if (list.Count == 0 && more is null) return (await NewProject(main))?.Id;
+        var choice = Choice([.. list.Select(p => ((string?)p.Project.Id, Join(", ", p.Project.Name, p.Project.Number))), (null, "New project…")], list.FirstOrDefault()?.Project.Id);
+        if (!await Form(main, title, Col(10, Field("Project", choice), more, note is null ? null : Text(note, "muted small", true)), action, check ?? (() => { }))) return null;
         return Chosen(choice) as string ?? (await NewProject(main))?.Id;
+    }
+
+    /// <summary>
+    /// Ticks for the versions of a device: the vendor's versions, with the community variants below each. Ticking a version ticks all
+    /// below it. There is no body if there is only one file, because then there is nothing to choose.
+    /// </summary>
+    private static (Control? Body, Func<List<string>> Read) VersionTree(List<RevisionLine> lines, List<string> ticked)
+    {
+        var count = lines.Sum(l => l.Revisions.Count);
+        var leaves = new List<(CheckBox Box, string Id)>();
+        var branches = new List<(CheckBox Box, List<CheckBox> Below)>();
+        if (count < 2) return (null, () => []);
+        var tree = Branch("All versions", () => lines.Count == 1 ? Versions(lines[0]) : [.. lines.Select(l => Branch(Join(", ", l.Variant, Language(l.Language)), () => Versions(l), true))], true);
+        Show();
+        var frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5), Child = new ScrollViewer { MaxHeight = 260, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = tree } };
+        frame[!Border.BorderBrushProperty] = Resource("Line2"); frame[!Border.BackgroundProperty] = Resource("Window");
+        return (Field("Versions", frame), () => leaves.Where(l => l.Box.IsChecked == true).Select(l => l.Id).ToList() is { Count: > 0 } all ? all : throw new DeviceRepoException("Tick at least one version."));
+
+        List<Control> Versions(RevisionLine l) => [.. l.Revisions.GroupBy(r => r.SourceVersion).Select(version =>
+        {
+            var all = version.ToList();
+            if (all.Count == 1 && all[0].Origin != Origins.Modified) return Leaf(l, all[0], VendorVersion(version.Key));
+            string Name(Revision r) => r.Origin != Origins.Modified ? "Vendor file" : r.CommunityVersion is { } own ? "Community v" + own : "Edited";
+            return Branch(VendorVersion(version.Key), () => [.. all.Select(r => Leaf(l, r, Name(r) + (all.Count(x => Name(x) == Name(r)) > 1 ? $", added {Date(r.CreatedAt)}" : "")))], count <= 12 || all.Any(r => ticked.Contains(r.Id)));
+        })];
+
+        Control Leaf(RevisionLine l, Revision r, string label)
+        {
+            var note = r.Notes is null ? null : Text(r.Notes.Split('\n')[0].Trim(), "muted small", true);
+            var box = new CheckBox { IsChecked = ticked.Contains(r.Id), Margin = new Thickness(26, 0, 0, 0), Content = Wrap(Text(label), r.Id == l.CurrentId ? Tag("Current", "current") : null, note) };
+            box.Click += (_, _) => Show();
+            leaves.Add((box, r.Id));
+            return box;
+        }
+
+        Control Branch(string label, Func<List<Control>> make, bool open)
+        {
+            var from = leaves.Count;
+            var below = new StackPanel { Margin = new Thickness(26, 0, 0, 0), IsVisible = open };
+            below.Children.AddRange(make());
+            var mine = leaves.Skip(from).Select(x => x.Box).ToList();
+            var box = new CheckBox { Content = Text(label) };
+            // A filled box stands for some of them, and ticking it takes them all.
+            box.Click += (_, _) => { var on = !mine.All(x => x.IsChecked == true); foreach (var x in mine) x.IsChecked = on; Show(); };
+            branches.Add((box, mine));
+            Button fold = null!;
+            fold = Ui.Button(null, () => { below.IsVisible = !below.IsVisible; Turn(); }, "open", "plain", "Show or hide what is below " + label);
+            (fold.Padding, fold.MinHeight, fold.MinWidth, fold.Width, fold.Height) = (new Thickness(3), 0, 0, 24, 24);
+            Turn();
+            return Col(0, Row(2, fold, box), below);
+            void Turn() => ((Control)fold.Content!).RenderTransform = new Avalonia.Media.RotateTransform(below.IsVisible ? 90 : 0);
+        }
+
+        void Show() { foreach (var (box, below) in branches) box.IsChecked = below.All(x => x.IsChecked == true) ? true : below.Any(x => x.IsChecked == true) ? null : false; }
     }
 
     public static async Task Export(MainWindow main, List<string> ids)
     {
+        var lines = ids.Count == 1 ? main.State.Repository.GetDevice(ids[0]).Lines : [];
+        var (versions, ticked) = VersionTree(lines, [.. lines.Select(l => l.CurrentId)]);
         var flat = Choice([(false, "One folder per vendor and device"), (true, "All files in one folder, for import into an engineering tool")], false);
-        var all = Choice([(false, "Only the current files"), (true, "Every revision")], false);
+        var all = new CheckBox { Content = "Also older vendor versions and community variants", IsVisible = ids.Count != 1 };
         var (extras, read) = Supporting(main.State.Repository.GetSupporting(ids), new(true, true));
         var missing = 0;
         ExportOptions options = new();
-        if (!await Form(main, $"Export {Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), Field("Revisions", all), extras), "Export", async () =>
+        if (!await Form(main, $"Export {Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), versions, all, extras), "Export", async () =>
         {
-            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = (bool)Chosen(all)!, Pictures = read().Pictures, Documents = read().Documents };
+            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = all.IsChecked == true, Chosen = versions is null ? [] : ticked(), Pictures = read().Pictures, Documents = read().Documents };
             missing = await Fetch(main, main.State.Repository.NeededForExport(ids, options));
         })) return;
         if (await SaveAs(main, $"device-files-{DateTime.Now:yyyy-MM-dd}.zip", s => main.State.Repository.Export(ids, s, options))) Saved(main, "The export was saved.", missing);

@@ -113,7 +113,7 @@ internal sealed class CompareView : UserControl
         return grid;
     }
 
-    private Border Side(Revision? r, string empty, Action<string> set) => Panel(null, Head(r is null ? Text(empty, "muted") : Col(0, Text(r.FileName, "mono", true), Text(Join("  ·  ", r.Model, Date(r.CreatedAt), r.Author), "muted small", true)),
+    private Border Side(Revision? r, string empty, Action<string> set) => Panel(null, Head(r is null ? Text(empty, "muted") : Col(0, Text(r.FileName, "mono", true), Text(Join("  ·  ", r.Model, Community(r), Date(r.CreatedAt), r.Author), "muted small", true)),
         Ui.Button(r is null ? "Choose a file" : "Change", async () => { if (await Pick() is { } id) { set(id); Draw(); } })), 12);
 
     private async Task<string?> Pick()
@@ -135,7 +135,7 @@ internal sealed class CompareView : UserControl
                     if (files.Children.Count > 0) return;
                     foreach (var l in repo.GetDevice(d.Id).Lines) foreach (var r in l.Revisions.Where(r => r.IsText))
                     {
-                        var option = new RadioButton { GroupName = "file", Content = Text($"{r.FileName}   {Language(l.Language)}, {Date(r.CreatedAt)}{(r.Id == l.CurrentId ? ", current" : "")}") };
+                        var option = new RadioButton { GroupName = "file", Content = Text($"{r.FileName}   {Join(", ", Language(l.Language), Community(r), Date(r.CreatedAt))}{(r.Id == l.CurrentId ? ", current" : "")}") };
                         option.IsCheckedChanged += (_, _) => { if (option.IsChecked == true) chosen = r.Id; };
                         files.Children.Add(option);
                     }

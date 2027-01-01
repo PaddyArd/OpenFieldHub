@@ -120,6 +120,40 @@ export const field = (label, name, value = '', props = {}) => h('label', { class
 export const select = (label, name, options, value, props = {}) => h('label', { class: 'field' }, h('span', null, label),
   h('select', { name, ...props }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
 
+export const vendorVersion = source => !source ? 'Unknown vendor version' : source.startsWith('file of ') ? 'Vendor ' + source : 'Vendor version ' + source;
+/**
+ * Ticks for the versions of a device: the vendor's versions, with the community variants below each. Ticking a version ticks all below it.
+ * Null if there is only one file, because then there is nothing to choose.
+ */
+export function versionTree(lines, ticked) {
+  const count = lines.flatMap(l => l.revisions).length;
+  if (count < 2) return null;
+  const leaf = (r, label, current) => h('div', { class: 'node' }, h('span', { class: 'fold' }), h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'version', value: r.id, checked: ticked.includes(r.id) }),
+    h('span', null, label, current && h('span', { class: 'tag current' }, 'Current'), r.notes && h('span', { class: 'muted small' }, r.notes.split('\n')[0]))));
+  const branch = (label, kids, open) => {
+    const below = h('div', { class: 'kids', hidden: !open }, kids);
+    const fold = h('button', { type: 'button', class: 'plain fold', 'aria-expanded': String(open), 'aria-label': 'Show or hide what is below ' + label, onclick: () => { below.hidden = !below.hidden; fold.setAttribute('aria-expanded', String(!below.hidden)); } }, icon('open'));
+    return h('div', null, h('div', { class: 'node' }, fold, h('label', { class: 'check' }, h('input', { type: 'checkbox', class: 'branch' }), h('span', null, label))), below);
+  };
+  const versions = l => [...Map.groupBy(l.revisions, r => r.sourceVersion)].map(([source, all]) => {
+    const edited = r => r.origin === 'modified';
+    if (all.length === 1 && !edited(all[0])) return leaf(all[0], vendorVersion(source), all[0].id === l.currentId);
+    const name = r => edited(r) ? (r.communityVersion ? 'Community v' + r.communityVersion : 'Edited') : 'Vendor file';
+    return branch(vendorVersion(source), all.map(r => leaf(r, name(r) + (all.filter(x => name(x) === name(r)).length > 1 ? `, added ${date(r.createdAt)}` : ''), r.id === l.currentId)), count <= 12 || all.some(r => ticked.includes(r.id)));
+  });
+  const tree = h('div', { class: 'tree', role: 'group', 'aria-label': 'Versions' }, branch('All versions', lines.length === 1 ? versions(lines[0]) : lines.map(l => branch([l.variant, language(l.language)].filter(Boolean).join(', '), versions(l), true)), true));
+  const below = box => [...box.closest('.node').nextSibling.querySelectorAll('[name=version]')];
+  const show = () => tree.querySelectorAll('.branch').forEach(box => { const on = below(box).filter(x => x.checked).length; box.checked = on === below(box).length; box.indeterminate = on > 0 && !box.checked; });
+  tree.addEventListener('change', e => { if (e.target.matches('.branch')) below(e.target).forEach(x => { x.checked = e.target.checked; }); show(); });
+  show();
+  return h('div', { class: 'field' }, h('span', { class: 'muted small' }, 'Versions'), tree);
+}
+export function tickedVersions(form) {
+  const all = [...form.querySelectorAll('[name=version]:checked')].map(x => x.value);
+  if (!all.length) throw new Error('Tick at least one version.');
+  return all;
+}
+
 export async function api(method, url, body, batch) {
   const options = { method, headers: { 'X-DeviceRepo': '1' } };
   if (batch) options.headers['X-DeviceRepo-Batch'] = batch;
@@ -157,6 +191,17 @@ const languages = { default: 'Neutral', en: 'English', de: 'German', fr: 'French
 export const language = code => languages[code] ?? code.toUpperCase();
 export const date = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+/** The number of an edited file, with the vendor's version that it was made from. */
+export const community = r => r?.communityVersion && `Community v${r.communityVersion} from ${r.communityBase}`;
+/**
+ * Asks whether an edit is a minor or a major change. The first edit of a version of the vendor's file is always 1.0, so there is nothing to ask.
+ * For a file from outside there is no source, and only saving it shows which version it belongs to.
+ */
+export const communityChoice = (line, source) => {
+  const last = (line?.revisions ?? []).filter(r => r.communityMajor > 0 && (!source || r.communityBase === source)).sort((a, b) => b.communityMajor - a.communityMajor || b.communityMinor - a.communityMinor)[0];
+  const number = (major, minor) => source ? `, v${major}.${minor}` : '';
+  return last && select(source ? `Community version, from ${source}` : 'Community version', 'major', [['', 'Minor change' + number(last.communityMajor, last.communityMinor + 1)], ['true', 'Major change' + number(last.communityMajor + 1, 0)]], '');
+};
 export const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 export const deviceName = d => d.model ?? d.ident ?? 'Unnamed device';
 export const block = (pairs, cls = '') => h('div', { class: 'block ' + cls }, pairs.filter(Boolean).map(([k, v, c]) => h('div', { class: c?.includes('wide') ? 'wide' : '' }, h('span', { class: 'k' }, k), h('span', { class: c?.includes('mono') ? 'mono' : '' }, v || '–'))));

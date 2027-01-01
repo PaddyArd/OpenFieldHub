@@ -65,16 +65,16 @@ public sealed partial class Repository
     {
         Execute(db, tx, """
             INSERT INTO revisions (id, device_id, variant, language, file_name, sha256, size, origin, notes, author, created_at, parent_id, merged_ids,
-                model, vendor_revision, file_date, historical, is_text, warning, properties, image_names, deleted)
+                model, vendor_revision, file_date, historical, is_text, warning, properties, image_names, community_major, community_minor, community_base, deleted)
             VALUES ($id, $device, $variant, $language, $file, $sha, $size, $origin, $notes, $author, $created, $parent, $merged,
-                $model, $revision, $date, $historical, $text, $warning, $properties, $images, $deleted)
+                $model, $revision, $date, $historical, $text, $warning, $properties, $images, $major, $minor, $base, $deleted)
             ON CONFLICT (id) DO UPDATE SET deleted = $deleted
             """,
             ("$id", r.Id), ("$device", r.DeviceId), ("$variant", r.Variant), ("$language", r.Language), ("$file", r.FileName), ("$sha", r.Sha256),
             ("$size", r.Size), ("$origin", r.Origin), ("$notes", r.Notes), ("$author", r.Author), ("$created", Date(r.CreatedAt)), ("$parent", r.ParentId),
             ("$merged", string.Join(',', r.MergedIds)), ("$model", r.Model), ("$revision", r.VendorRevision), ("$date", r.FileDate),
             ("$historical", r.Historical ? 1 : 0), ("$text", r.IsText ? 1 : 0), ("$warning", r.Warning),
-            ("$properties", JsonSerializer.Serialize(r.Properties)), ("$images", JsonSerializer.Serialize(r.ImageNames)), ("$deleted", r.Deleted ? 1 : 0));
+            ("$properties", JsonSerializer.Serialize(r.Properties)), ("$images", JsonSerializer.Serialize(r.ImageNames)), ("$major", r.CommunityMajor), ("$minor", r.CommunityMinor), ("$base", r.CommunityBase), ("$deleted", r.Deleted ? 1 : 0));
         Execute(db, tx, $"UPDATE revisions SET {stamp ?? Stamp(db, tx)} WHERE id = $id", ("$id", r.Id));
     }
 
@@ -122,7 +122,7 @@ public sealed partial class Repository
             """,
             ("$trust", current.Count == 0 ? TrustStates.Unverified : TrustColumn(device.Format, current, MarksOf(db, tx, id))), ("$count", revisions.Count), ("$languages", string.Join('|', lines.Select(l => l.Language).Distinct())),
             ("$variants", string.Join('|', lines.Select(l => l.Variant.Replace('|', '/')).Distinct(StringComparer.OrdinalIgnoreCase))),
-            ("$modified", current.Any(r => r.Origin == Origins.Modified) ? 1 : 0), ("$conflict", lines.Any(l => l.Conflict) ? 1 : 0),
+            ("$modified", revisions.Any(r => r.Origin == Origins.Modified) ? 1 : 0), ("$conflict", lines.Any(l => l.Conflict) ? 1 : 0),
             ("$sha", picture?.Sha256), ("$name", picture?.FileName), ("$documents", documents.Count), ("$search", string.Join('\n', search).ToLowerInvariant()), ("$id", id));
     }
 
@@ -148,7 +148,7 @@ public sealed partial class Repository
         Sha256 = Text(r, "sha256")!, Size = Number(r, "size"), Origin = Text(r, "origin")!, Notes = Text(r, "notes"), Author = Text(r, "author"),
         CreatedAt = Date(r, "created_at"), ParentId = Text(r, "parent_id"),
         MergedIds = [.. (Text(r, "merged_ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)], Model = Text(r, "model"),
-        VendorRevision = Text(r, "vendor_revision"), FileDate = Text(r, "file_date"), Historical = Number(r, "historical") != 0,
+        VendorRevision = Text(r, "vendor_revision"), CommunityMajor = (int)Number(r, "community_major"), CommunityMinor = (int)Number(r, "community_minor"), CommunityBase = Text(r, "community_base"), FileDate = Text(r, "file_date"), Historical = Number(r, "historical") != 0,
         IsText = Number(r, "is_text") != 0, Warning = Text(r, "warning"),
         Properties = JsonSerializer.Deserialize<Dictionary<string, string>>(Text(r, "properties")!) ?? [],
         ImageNames = JsonSerializer.Deserialize<List<string>>(Text(r, "image_names")!) ?? [],

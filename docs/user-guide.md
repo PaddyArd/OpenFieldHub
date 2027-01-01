@@ -95,11 +95,11 @@ The app stores its files under coded names, so other programs cannot use them di
 3. Choose a folder for each file type that you want copied, for **Manuals and documents** and for **Pictures**. Several types can share a folder. A type without a folder is not copied.
 4. Choose whether device files and pictures go all in one folder or in a folder for each vendor and device. Manuals always get a folder for each device.
 
-The mirror holds the current revision of each file that is kept offline. It is updated a few seconds after a change and after each sync, or with **Update now**. Older revisions are not copied, nor are files that belong only to a project. Use **Export** for those. If different files have the same name, the second goes into a folder named `2`, and so on.
+The mirror holds the [current file](#which-file-is-the-current-one) of each variant and language that is kept offline. It is updated a few seconds after a change and after each sync, or with **Update now**. Older versions and community variants are not copied, nor are files that belong only to a project. Use **Export** for those. If different files have the same name, the second goes into a folder named `2`, and so on.
 
 | What happens | What the mirror does |
 |:-----------------------------------|:------------------------------------------------------|
-| A newer revision comes into the library | Its copy is replaced. |
+| A newer vendor version comes into the library | Its copy is replaced. |
 | A device is deleted or no longer kept offline | Its copies are removed. |
 | You change a copy | It is left as it is, even if the library has a newer revision, and **Settings** lists it. Move or rename it to get the library's version. |
 | You delete a copy | It is written again. |
@@ -157,7 +157,22 @@ On the web page of a workspace, **Catalogues** does the same with the catalogues
 
 ![A device with its files, pictures and details](images/web-device.png)
 
-A device has one section for each variant and language. The languages of a GSD file, such as `.gse` and `.gsg`, are together under the one device. Each section lists its revisions with the newest first, and the current one is marked.
+A device has one section for each variant and language. The languages of a GSD file, such as `.gse` and `.gsg`, are together under the one device. Each section is grouped by the version of the vendor's file, with the latest version first. Below the vendor's own file are the files that were edited from it, as **Community variants**, also with the latest first.
+
+## Which file is the current one
+
+The vendor's own file of the latest version is marked **Current**. An export, the mirror and **Add to project** take this file unless you choose another one. An edited file never takes its place by itself.
+
+- The latest version is the highest one, not the one that was added last: V2.10 is later than V2.9, and an old V1.2 that you add after V2.4 goes below it.
+- GSDML files go by the date in the file, because the version there is that of the GSDML language.
+- If the versions are the same, the date in the file decides, and then the time it was added. A file that states no version comes after all that do.
+- If the vendor's file is not in the library and there are only edited ones, the latest edit is the current file.
+
+## Choose a version
+
+Beside every file, the vendor's or a community variant, are **Save as** or **Download**, and **Add to project**. The buttons **Add to project** and **Export** at the top of the page show the versions as a list with tick boxes: the vendor's versions, with the community variants below each. The current file is ticked at first. Tick one or several others, or tick a version to take everything below it. A box with a line or square in it means that only some of the files below it are ticked.
+
+## What you can do with a file
 
 | To do this | Choose |
 |:---------------------------------------|:---------------------------------------------|
@@ -167,7 +182,7 @@ A device has one section for each variant and language. The languages of a GSD f
 | Get one file | **Save as** in the app, **Download** on the web page. If the device has pictures or manuals, you can tick the ones to get with it, as one zip. |
 | Say where a file comes from | **Source**. See [Where a file comes from](#where-a-file-comes-from). |
 | Add the bus revision or the firmware that a file fits | **Fits**. See [What a file fits](#what-a-file-fits). |
-| Go back to an older revision | **Restore**. It becomes a new revision, so nothing is lost. |
+| Go back to an earlier edit | **Restore** beside it. It becomes the latest community variant of its version, and nothing is lost. The vendor's files never change, so they need no restoring. |
 | See what changed | Tick two revisions, then **Compare selected** |
 | Correct vendor, model or device type | **Edit details**. The file itself does not change. |
 | Write down experience with the device | **Write notes** or **Edit notes** under the files. See [Notes](#notes). |
@@ -190,7 +205,7 @@ Each file has a tag for its source, always with an icon and a name:
 
 Choose **Source** beside a revision to set it, with a note such as the web address or what was checked. To set it for the current files of several devices, tick them in the Library and choose **Source** there.
 
-- The tag counts for exactly these contents. An edited file starts again as a Community Draft, and going back to an earlier revision brings its tag back.
+- The tag counts for exactly these contents. An edited file starts again as a Community Draft, and restoring an earlier edit brings its tag back.
 - Only administrators can change or remove Internal Verified. In the app this is checked at the next sync. If the server refuses a change, the app takes it back and says so.
 - In an app without a server you are your own administrator. When you connect it, each person's tags go to the server with the rights that this person has there.
 - A device with several current files shows one tag for each different source in the list, the least trusted first. Files with the same source share a tag.
@@ -262,9 +277,25 @@ To change the title of a link, add the same address again with the new title. Se
 
 ![Editing a file](images/app-edit.png)
 
-Change the text, say what you changed, and choose **Save as new revision**. The vendor's file stays in the history, and yours is marked **Edited**. If the changed file can no longer be read, it is saved and you get a warning.
+Change the text, say what you changed, and choose **Save as new revision**. The vendor's file stays as it is and stays the current one. Yours is listed below it with a [community version](#community-versions). If there are later edits of the same version, the page says so, because their changes are only in your file if you started from them. If the changed file can no longer be read, it is saved and you get a warning.
 
 The character set of the file is kept. A changed GSDML or IODD file may be refused by engineering tools that check the vendor's checksum.
+
+## Community versions
+
+An edited file has a version number of its own beside the vendor's, with the version of the vendor's file that it was made from, for example **Community v1.0 from V2.3**. The vendor's number is read from the file and only changes if you change it in the text.
+
+- The first edit of a vendor's version is v1.0. Each later one raises the number after the point: v1.1, v1.2 and so on.
+- For a larger change, choose **Major change** under **Community version** before you save. After v1.2 that gives v2.0. The choice is there from the second edit on.
+- Each version of the vendor's file has a count of its own. The first edit of V2.4 is v1.0 again, and so is the first edit of an older V1.2. If you go on with an edit of V2.3, its count goes on too.
+- Edits stand below the version that they were made from. The [current file](#which-file-is-the-current-one) stays the vendor's, so choose the community variant when you export it or add it to a project.
+- If the vendor's file states no version, its date stands there instead. Two files of the vendor that state the same version share one count.
+- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**. It belongs to the vendor's version that it states, or to the current file if that version is not on the device.
+- Each variant and language counts by itself, and the number of a deleted edit is not used again.
+- **Restore** brings an earlier edit back with the number that it had, as the latest community variant of its version.
+- If two people edit the same file offline, the server may give the edit that arrives later the next free number.
+
+Files that were edited before version numbers came got theirs in the order of their dates.
 
 # Compare files
 
@@ -278,11 +309,11 @@ Choose two files under **Compare**, or tick two revisions of a device. The older
 
 Export devices in three ways:
 
-- One device: **Export** on its page.
+- One device: **Export** on its page. Under **Versions**, tick the vendor versions and community variants that you want.
 - Several: tick them in the Library, then **Export**.
 - A whole search result: **Export result** in the Library.
 
-You get a zip with one folder for each vendor and device, or with all files in one folder for engineering tools that import a folder. You can include every revision, the pictures and the manuals. The app first fetches the files that are not on your computer. `contents.csv` in the zip lists the files and opens in Excel. It has the source of each file and what it fits.
+You get a zip with one folder for each vendor and device, or with all files in one folder for engineering tools that import a folder. With several devices it has the latest vendor version of each file. Tick **Also older vendor versions and community variants** to get them all. You can include the pictures and the manuals too. If the zip has several versions of a file, one is in the folder of the device: the current one, or else the latest. The others are under `other versions`, in folders such as `V2.3, community v1.0`. The app first fetches the files that are not on your computer. `contents.csv` in the zip lists the files and opens in Excel. It has the source of each file and what it fits.
 
 # Projects
 
@@ -291,10 +322,10 @@ A project keeps the exact files used on a job. When the library later gets a new
 ![A project](images/app-project.png)
 
 1. Open **Projects** and choose **New project**. Besides the name you can fill in the project number, the customer, the site, the process or plant area, the name or ID of the PLC and a description. The search on the Projects page looks in all of them.
-2. Select devices in the Library and choose **Add to project**. The current file of each variant and language is added. To add an older revision, use **Add to project** beside that revision.
+2. Select devices in the Library and choose **Add to project**. The latest vendor version of each variant is added, in the neutral language or else in English. With one device you can tick other versions, languages and community variants, also several.
 3. Add files that belong only to this job, such as a combined link GSD, with **Add a project file**. They do not go into the library.
 
-When there is a newer revision in the library, **What changed** compares it and **Update** takes it over. **Update all** does so for the whole project.
+When there is a newer vendor version in the library, **What changed** compares it and **Update** takes it over. **Update all** does so for the whole project. A file that you took as a community variant goes on with the next edit of the same version, or with a later version of the vendor if there is no such edit. Look at **What changed** first then, because the vendor's file does not have your changes.
 
 A note at the top counts the files that are Unverified, a Community Draft or have a broken signature. Check them before you use them on a machine.
 
@@ -376,13 +407,13 @@ You delete your own private projects with the bin symbol. A project that is shar
 
 # When two people change the same file
 
-If two people edit the same revision, for example while one is offline, both edits are kept and the device is marked **Conflict**. Nothing is overwritten.
+If two people edit the same version of a file, for example while one is offline, both edits are kept and the device is marked **Conflict**. Nothing is overwritten. The vendor's file stays the current one all the time. Edits of different versions of the vendor's file are no conflict.
 
 ![A device with a conflict](images/app-conflict.png)
 
 1. Set the filter **Has a conflict** in the Library and open the device.
 2. Tick the two versions marked **Choose** and compare them.
-3. Choose **Keep this one** at the right version. The other stays in the history.
+3. Choose **Keep this one** at the right version. It becomes the latest community variant, and the other stays in the history.
 
 If you need parts of both, keep one of them, edit it and add the missing part.
 

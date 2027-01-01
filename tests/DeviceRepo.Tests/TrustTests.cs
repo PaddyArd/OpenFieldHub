@@ -32,7 +32,7 @@ public sealed class TrustTests : IDisposable
     private string Edit(Repository repo, string revision, string text = "; edited\n") => repo.SaveText(revision, repo.GetText(repo.GetRevision(revision)).Text + text, "x", "ann").Id;
 
     [Fact]
-    public void An_edited_file_inherits_nothing_and_going_back_brings_it_back()
+    public void An_edited_file_inherits_nothing_and_the_vendors_keeps_what_was_said()
     {
         var added = _repo.Import([Samples.GsdFile()], new() { Author = "ann" })[0];
         var (device, first) = (added.DeviceId!, added.RevisionId!);
@@ -47,13 +47,11 @@ public sealed class TrustTests : IDisposable
         Assert.Equal(("V2.1 to V3.4", "ann"), (trust.Firmware.Typed, trust.Firmware.TypedBy));
 
         var edit = Edit(_repo, first);
-        trust = Current(_repo, device);
+        trust = _repo.GetDevice(device).Trust[edit];
         Assert.Equal((TrustStates.Draft, null, null, null), (trust.State, trust.SetBy, trust.Note, trust.Firmware.Typed));
-        Assert.Equal(TrustStates.Verified, _repo.GetDevice(device).Trust[first].State);
+        Assert.Equal((TrustStates.Verified, "V2.1 to V3.4"), (Current(_repo, device).State, Current(_repo, device).Firmware.Typed));
         Assert.Contains("not the vendor's", Assert.Throws<DeviceRepoException>(() => _repo.SetTrust([edit], TrustStates.Vendor, null, "boss", true)).Message);
 
-        _repo.Restore(first, "ann");
-        Assert.Equal((TrustStates.Verified, "V2.1 to V3.4"), (Current(_repo, device).State, Current(_repo, device).Firmware.Typed));
         // An administrator may release an edited file too.
         _repo.SetTrust([edit], TrustStates.Verified, null, "boss", true);
         Assert.Equal(TrustStates.Verified, _repo.GetDevice(device).Trust[edit].State);
@@ -102,9 +100,10 @@ public sealed class TrustTests : IDisposable
         using var archive = new System.IO.Compression.ZipArchive(zip);
         using var reader = new StreamReader(archive.GetEntry("contents.csv")!.Open());
         var lines = reader.ReadToEnd().Split("\r\n");
-        Assert.EndsWith("Source,Signature,Bus revision,Firmware", lines[0]);
+        Assert.EndsWith("Source,Signature,Bus revision,Firmware,Community version,Edited from", lines[0]);
         Assert.Contains(lines, l => l.Contains("Vendor, Unsigned")); Assert.Contains(lines, l => l.Contains("Community Draft"));
         Assert.Contains(lines, l => l.Contains("CIP, common spec (typed in)"));
+        Assert.Contains(lines, l => l.Contains("Community Draft") && l.Contains(",1.0,V"));
     }
 
     [Fact]
@@ -209,21 +208,23 @@ public sealed class TrustTests : IDisposable
     public void An_older_library_gets_honest_states()
     {
         using var vendor = SignedPackages.Certificate("Example Works GmbH");
-        string plain, edited, package;
+        string plain, edited, edit, package;
         using (var old = new Repository(_folder["old"], false))
         {
             plain = old.Import([Samples.Eds()], new())[0].DeviceId!; package = old.Import([SignedPackages.Gsdx(vendor)], new())[0].DeviceId!;
-            var gsd = old.Import([Samples.GsdFile()], new())[0]; edited = gsd.DeviceId!; Edit(old, gsd.RevisionId!);
+            var gsd = old.Import([Samples.GsdFile()], new())[0]; edited = gsd.DeviceId!; edit = Edit(old, gsd.RevisionId!);
         }
         using (var db = new SqliteConnection($"Data Source={Path.Combine(_folder["old"], "library.db")};Pooling=False"))
         {
             db.Open(); using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE project_items DROP COLUMN installed; ALTER TABLE project_version_files DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 4"; c.ExecuteNonQuery();
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; ALTER TABLE project_items DROP COLUMN installed; ALTER TABLE project_version_files DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 4"; c.ExecuteNonQuery();
         }
         using var repo = new Repository(_folder["old"], false);
-        Assert.Equal((TrustStates.Unverified, TrustStates.Draft), (Current(repo, plain).State, Current(repo, edited).State));
+        Assert.Equal((TrustStates.Unverified, TrustStates.Draft), (Current(repo, plain).State, repo.GetDevice(edited).Trust[edit].State));
         Assert.Equal((TrustStates.Unverified, SignatureMarks.Unknown), (Current(repo, package).State, Current(repo, package).Signature));
-        Assert.Equal([edited], repo.Search(new() { Trust = [TrustStates.Draft] }).Items.Select(d => d.Id));
+        // The list goes by the current file, which is the vendor's.
+        Assert.Equal(3, repo.Search(new() { Trust = [TrustStates.Unverified] }).Total);
+        Assert.Equal([edited], repo.Search(new() { ModifiedOnly = true }).Items.Select(d => d.Id));
         Assert.Null(repo.GetSetting("sync_cursor")); // so that an app gets what the server knew before
     }
 

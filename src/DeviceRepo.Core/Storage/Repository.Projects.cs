@@ -143,10 +143,13 @@ public sealed partial class Repository
     /// </summary>
     public int AddDevicesToProject(string id, IEnumerable<string> deviceIds, Viewer viewer)
     {
-        var revisions = deviceIds.Distinct().Select(GetDevice).SelectMany(d => d.Lines.GroupBy(l => l.Variant, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderBy(l => LanguageOrder(l.Language)).First().CurrentId)).ToList();
+        var revisions = deviceIds.Distinct().Select(GetDevice).SelectMany(d => ForProject(d).Select(l => l.CurrentId)).ToList();
         return AddRevisionsToProject(id, revisions, viewer);
     }
+
+    /// <summary>A project takes one file of each variant: the one without a language, or else the English one.</summary>
+    public static List<RevisionLine> ForProject(DeviceDetail device) =>
+        [.. device.Lines.GroupBy(l => l.Variant, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderBy(l => LanguageOrder(l.Language)).First())];
 
     private static int LanguageOrder(string language) => language switch { "default" => 0, "en" => 1, _ => 2 };
 
@@ -237,7 +240,7 @@ public sealed partial class Repository
         var detail = versionId is null ? GetProject(id, viewer) : GetVersion(id, versionId, viewer);
         if (detail.Files.Count == 0) throw new DeviceRepoException(versionId is null ? "This project has no files yet." : "This version has no files.");
         var package = new Package(output);
-        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Note,SHA-256,Source,Signature,Bus revision,Firmware,Installed firmware,Firmware check\r\n");
+        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Note,SHA-256,Source,Signature,Bus revision,Firmware,Installed firmware,Firmware check,Community version,Edited from\r\n");
         var files = new List<ManifestFile>();
         var done = new HashSet<string>();
         foreach (var file in detail.Files)
@@ -248,7 +251,7 @@ public sealed partial class Repository
             List<ManifestSupporting>? supporting = device is null || !done.Add(device.Id) ? null
                 : [.. AddSupporting(package, folder, Chosen(GetDevice(device.Id), pictures, documents)).Select(s => new ManifestSupporting(s.Path, s.Attachment.FileName, s.Attachment.Sha256!, s.Attachment.Kind, s.Attachment.Caption))];
             files.Add(new ManifestFile(path, item.FileName, item.Sha256, revision is not null, device?.Vendor, device?.Model, device?.Ident, device?.Format, revision?.VendorRevision, item.Note, supporting is { Count: > 0 } ? supporting : null, Blank(item.Installed)));
-            list.AppendJoin(',', ((string?[])[path, device?.Format, device?.Vendor, revision?.Model ?? device?.Model, device?.Ident, revision?.VendorRevision, revision?.Language, revision?.Origin, item.Note, item.Sha256, .. TrustCells(file.Trust), Blank(item.Installed), file.Firmware is { } fit ? FirmwareStates.Label(fit.State) : null]).Select(Csv)).Append("\r\n");
+            list.AppendJoin(',', ((string?[])[path, device?.Format, device?.Vendor, revision?.Model ?? device?.Model, device?.Ident, revision?.VendorRevision, revision?.Language, revision?.Origin, item.Note, item.Sha256, .. TrustCells(file.Trust), Blank(item.Installed), file.Firmware is { } fit ? FirmwareStates.Label(fit.State) : null, revision?.CommunityVersion, revision?.CommunityBase]).Select(Csv)).Append("\r\n");
         }
         var p = detail.Project;
         package.Add("", "contents.csv", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(list.ToString())], DateTimeOffset.UtcNow);
@@ -399,8 +402,17 @@ public sealed partial class Repository
         var all = Query(db, tx, "SELECT * FROM revisions WHERE device_id = $id", ReadRevision, ("$id", item.DeviceId));
         if (all.FirstOrDefault(r => r.Id == item.RevisionId) is not { } mine) return null;
         var line = BuildLines(all).FirstOrDefault(l => l.Language == mine.Language && l.Variant.Equals(mine.Variant, StringComparison.OrdinalIgnoreCase));
-        var current = line?.Revisions.First(r => r.Id == line.CurrentId);
-        return current is null || current.Sha256 == item.Sha256 ? null : current;
+        if (line is null) return null;
+        // Who uses an edited file is offered the next edit of the same version. The vendor's file takes its place only when it is of a later version.
+        if (mine.Origin == Origins.Modified)
+        {
+            var next = line.Revisions.FirstOrDefault(r => r.SourceVersion == mine.SourceVersion && line.EndIds.Contains(r.Id));
+            if (next is not null && next.Sha256 != item.Sha256) return next;
+            var at = line.Revisions.FindIndex(r => r.SourceVersion == mine.SourceVersion);
+            if (at >= 0 && line.Revisions.FindIndex(r => r.Id == line.CurrentId) >= at) return null;
+        }
+        var current = line.Revisions.First(r => r.Id == line.CurrentId);
+        return current.Sha256 == item.Sha256 ? null : current;
     }
 
     private void SaveProject(SqliteConnection db, SqliteTransaction tx, Project p, string? stamp = null)

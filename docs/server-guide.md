@@ -100,7 +100,7 @@ People in a workspace can search catalogues on other servers and copy device fil
 1. Open **Catalogues** and choose **Add a catalogue**.
 2. Enter its address, such as `https://example.com/repo`. It has to start with `https://` and have a certificate that is trusted.
 
-Everyone who can sign in can then search it and copy the current files of a device, with or without its pictures and manuals. Neither server needs an account at the other. The catalogue sees the address of your server and what is searched for, but nothing from your library.
+Everyone who can sign in can then search it and copy the files of a device: the latest version of the vendor and its latest community variant, with or without its pictures and manuals. Neither server needs an account at the other. The catalogue sees the address of your server and what is searched for, but nothing from your library.
 
 - The server checks each file as if someone had added it by hand, with its checksum and its signature.
 - The notes of the file say where it was copied from, when, what its source was there, and its checksum.

@@ -284,6 +284,44 @@ public sealed class ViewTests : IDisposable
         Click("Save as new revision"); await Settle();
         Assert.Equal(2, state.Repository.GetDevice(id).Lines[0].Revisions.Count);
 
+        // The first edit is 1.0. The vendor's file stays the current one and the first in the list, and who edits it again is told. From then on the window asks whether the change is a major one.
+        Click("Edit"); await Settle();
+        window.GetVisualDescendants().OfType<AvaloniaEdit.TextEditor>().Single().AppendText("; more\r\n");
+        window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText == "What did you change?").Text = "More";
+        window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.IsEffectivelyVisible && c.ItemCount == 2).SelectedIndex = 1;
+        Click("Save as new revision"); await Settle();
+        var line = state.Repository.GetDevice(id).Lines[0];
+        Assert.Equal([null, "2.0", "1.0"], line.Revisions.Select(r => r.CommunityVersion));
+        Assert.Equal((line.Revisions[0].Id, false), (line.CurrentId, line.Conflict));
+
+        // A project gets the vendor's file, unless another version is chosen.
+        var project = state.Repository.CreateProject(new() { Name = "Line 4" }, state.Viewer).Id;
+        foreach (var (pick, version) in new[] { (0, null), (1, "2.0") })
+        {
+            window.ShowDevice(id); await Settle();
+            Click("Add to project"); await Settle();
+            var dialog = window.OwnedWindows.Single(); Shot(dialog, "add-version");
+            // All versions, the vendor's one, its file and two community variants. Only the file is ticked at first.
+            var ticks = dialog.GetVisualDescendants().OfType<CheckBox>().ToList();
+            Assert.Equal([null, null, true, false, false], ticks.Select(t => t.IsChecked));
+            if (pick == 1)
+            {
+                void Tick(int i) => ticks[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Tick(0); Assert.All(ticks, t => Assert.True(t.IsChecked)); // a part becomes all
+                Tick(1); Assert.All(ticks, t => Assert.False(t.IsChecked));
+                Press("Add"); await Settle(); Assert.True(dialog.IsVisible); // refused: nothing is ticked
+                ticks[3].IsChecked = true; Tick(3);
+            }
+            Press("Add"); await Settle();
+            void Press(string label) => dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains(version, state.Repository.GetProject(project, state.Viewer).Files.Select(f => f.Revision!.CommunityVersion));
+            Assert.Equal(pick + 1, state.Repository.GetProject(project, state.Viewer).Files.Count);
+        }
+        Click("Export"); await Settle();
+        var export = window.OwnedWindows.Single(); Shot(export, "export-version"); AssertFits(export, "export");
+        Assert.Equal(5, export.GetVisualDescendants().OfType<CheckBox>().Count(c => c.IsEffectivelyVisible));
+        export.Close();
+
         window.Open("browse"); await Settle();
         window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText!.StartsWith("Vendor, model")).Text = "drive";
         await Task.Delay(300); await Settle();
