@@ -277,6 +277,19 @@ public sealed class DemoTests : IDisposable
         Assert.Equal((3, 3), (project.FileCount, project.NewerCount));
     }
 
+    /// <summary>Vendor versions with community versions of their own, which is what the demo shows off.</summary>
+    [Theory]
+    [InlineData("R8", "V1.0:1.0 V1.0:1.1 V1.1:1.0", "V1.0 V1.1 V2.0")]
+    [InlineData("D22", "1.1:1.0 2.1:1.0 2.1:2.0", "1.1 2.1")]
+    public void Some_devices_have_vendor_and_community_versions(string model, string community, string vendor)
+    {
+        var line = Shared.GetDevice(Shared.Search(new() { Text = model }).Items.Single().Id).Lines.Single();
+        string Join(IEnumerable<string> all) => string.Join(' ', all.Order(StringComparer.Ordinal));
+        Assert.Equal(vendor, Join(line.Revisions.Where(r => r.CommunityVersion is null).Select(r => r.VendorRevision!)));
+        Assert.Equal(community, Join(line.Revisions.Where(r => r.CommunityVersion is not null).Select(r => $"{r.SourceVersion}:{r.CommunityVersion}")));
+        Assert.False(line.Conflict);
+    }
+
     [Fact]
     public void A_demo_does_not_start_beside_a_real_library()
     {
