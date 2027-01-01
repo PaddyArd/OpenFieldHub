@@ -65,14 +65,20 @@ public sealed class RepositoryTests : IDisposable
         var text = _repo.GetText(_repo.GetRevision(first.RevisionId!)).Text;
         var edit = _repo.SaveText(first.RevisionId!, text.Replace("Pump 1", "Pump 9"), "Renamed", "pat");
         var device = _repo.GetDevice(first.DeviceId!);
-        Assert.Equal(edit.Id, device.Lines[0].CurrentId);
+        // The vendor's file stays the current one.
+        Assert.Equal((first.RevisionId, edit.Id), (device.Lines[0].CurrentId, Assert.Single(device.Lines[0].EndIds)));
         Assert.Equal((Origins.Modified, "Renamed", "pat"), (edit.Origin, edit.Notes, edit.Author));
         Assert.Equal(1, _repo.Search(new() { ModifiedOnly = true }).Total);
         // The original bytes are untouched.
         Assert.Equal(Samples.GsdFile().Data, _repo.GetContent(_repo.GetRevision(first.RevisionId!)));
-        var back = _repo.Restore(first.RevisionId!, "pat");
-        Assert.Equal(back.Id, _repo.GetDevice(first.DeviceId!).Lines[0].CurrentId);
-        Assert.Equal(Samples.GsdFile().Data, _repo.GetContent(back));
+        Assert.Throws<DeviceRepoException>(() => _repo.Restore(first.RevisionId!, "pat"));
+        Assert.Throws<DeviceRepoException>(() => _repo.Restore(edit.Id, "pat"));
+        // Restoring makes an older edit the latest one of its version, and nothing more.
+        _repo.SaveText(edit.Id, text.Replace("Pump 1", "Pump 10"), "Renamed again", "pat");
+        var back = _repo.Restore(edit.Id, "pat");
+        var line = _repo.GetDevice(first.DeviceId!).Lines[0];
+        Assert.Equal((first.RevisionId, back.Id, false), (line.CurrentId, Assert.Single(line.EndIds), line.Conflict));
+        Assert.Equal(_repo.GetContent(edit), _repo.GetContent(back));
     }
 
     [Fact]
@@ -88,8 +94,8 @@ public sealed class RepositoryTests : IDisposable
         var two = Save(one.Id, "; 2");
         var three = Save(two.Id, "; 3", major: true);
         Assert.Equal(("1.1", "2.0", "2.1"), (two.CommunityVersion, three.CommunityVersion, Save(three.Id, "; 4").CommunityVersion));
-        // What comes back has the number that it had, and the vendor's file has none.
-        Assert.Equal(("1.1", null), (_repo.Restore(two.Id, "pat").CommunityVersion, _repo.Restore(original.Id, "pat").CommunityVersion));
+        // What comes back has the number that it had.
+        Assert.Equal("1.1", _repo.Restore(two.Id, "pat").CommunityVersion);
         // A number is not used again, also if its file was deleted.
         var five = Save(original.Id, "; 5"); Assert.Equal("2.2", five.CommunityVersion);
         _repo.DeleteRevision(five.Id, "pat");
@@ -121,10 +127,8 @@ public sealed class RepositoryTests : IDisposable
         // A file that was edited elsewhere goes by the version that it states, or else by the current file.
         Assert.Equal([("2.0", "V1.2"), ("1.2", "V2.4")], new[] { Id(Put(Gsd("V1.2", "; ours\n"), true, true)), Id(Save(renamed, "; g")) });
         // One that states a version which is not here belongs to the current file.
-        var line = _repo.GetDevice(first.DeviceId).Lines[0];
-        var now = line.Revisions.First(r => r.Id == line.CurrentId);
-        Assert.Equal("V2.3", now.CommunityBase);
-        Assert.Equal(("2.2", "V2.3"), Id(Put(Gsd("V9", "; ours\n"), true)));
+        Assert.Equal(newer.Id, _repo.GetDevice(first.DeviceId).Lines[0].CurrentId);
+        Assert.Equal(("1.3", "V2.4"), Id(Put(Gsd("V9", "; ours\n"), true)));
     }
 
     [Fact]
@@ -142,37 +146,83 @@ public sealed class RepositoryTests : IDisposable
             if (choices.Length > 0) Assert.Equal(choices.Select(c => c.Id).Order(), line.HeadIds.Order());
             Assert.Equal(choices.Length > 0 ? 1 : 0, _repo.Search(new() { ConflictsOnly = true }).Total);
         }
-        // An edit of the older version leaves the newer one current, also if it comes later or from outside.
+        // No edit takes the place of the vendor's latest file, whichever version it is of and wherever it comes from.
         var b = Save(a, "; b"); Is(newer);
-        var c = Save(newer, "; c"); Is(c);
-        var d = Save(b, "; d"); Is(c);
-        var e = Put(Gsd("V2.3") + "; e\n", ours: true); Is(c);
+        var c = Save(newer, "; c"); Is(newer);
+        var d = Save(b, "; d"); Is(newer);
+        var e = Put(Gsd("V2.3") + "; e\n", ours: true); Is(newer);
         Assert.Equal(("1.3", d.Id), (e.CommunityVersion, e.ParentId));
         // Two edits of the same version are a conflict, whichever version is current, and resolving it does not change that.
-        var f = Save(d, "; f"); Is(c, e, f);
+        var f = Save(d, "; f"); Is(newer, e, f);
         Assert.Throws<DeviceRepoException>(() => _repo.Restore(a.Id, "pat"));
-        var kept = _repo.ResolveConflict(f.Id, null, "pat"); Is(c);
-        // Restoring is how an older version becomes current. Edits of both go on without a conflict.
-        Thread.Sleep(3); var back = _repo.Restore(a.Id, "pat"); Is(back);
-        var g = Save(back, "; g"); Is(g);
-        Save(c, "; h"); Is(g);
+        var kept = _repo.ResolveConflict(f.Id, null, "pat"); Is(newer);
         Assert.Equal("1.4", kept.CommunityVersion);
+        Thread.Sleep(3); var back = _repo.Restore(a.Id, "pat"); Is(newer);
+        Save(back, "; g"); Is(newer);
+        // Who knows of the other edits and starts from the vendor's file all the same makes no conflict.
+        _repo.SaveText(newer.Id, _repo.GetText(newer).Text + "; h\n", "x", "pat", seen: [c.Id]); Is(newer);
+        // Each version stands with its edits below it, the latest first.
+        var older = Put(Gsd("V1.2")); var last = Put(Gsd("V2.10")); Is(last);
+        var all = _repo.GetDevice(old.DeviceId).Lines[0].Revisions;
+        Assert.Equal(["V2.10", "V2.4", "V2.3", "V1.2"], all.Select(r => r.SourceVersion).Distinct());
+        Assert.Equal([null, "1.1", "1.0"], all.Where(r => r.SourceVersion == "V2.4").Select(r => r.CommunityVersion));
+        Assert.Equal(older.Id, all[^1].Id);
     }
 
     [Fact]
-    public void Two_versions_added_without_knowing_of_each_other_are_a_conflict_until_one_is_kept()
+    public void The_vendors_latest_version_is_the_current_one()
     {
-        Revision New(string id, string version, string? parent, params string[] merged) => new() { Id = id, Sha256 = id[..1], VendorRevision = version, ParentId = parent, MergedIds = [.. merged], CreatedAt = DateTimeOffset.UnixEpoch.AddDays(id[0]) };
-        List<Revision> all = [New("a", "V1", null), New("b", "V2", "a"), New("c", "V3", "a")];
-        var line = Repository.BuildLines(all)[0];
-        Assert.Equal((true, 2), (line.Conflict, line.HeadIds.Count));
-        all.Add(New("b2", "V2", "b", "c") with { CreatedAt = DateTimeOffset.UnixEpoch.AddDays(200) });
-        line = Repository.BuildLines(all)[0];
-        Assert.Equal((false, "b2"), (line.Conflict, line.CurrentId));
-        // A later edit of the other one does not open it again.
-        all.Add(New("d", "V3", "c") with { Origin = Origins.Modified, CommunityBase = "V3", CreatedAt = DateTimeOffset.UnixEpoch.AddDays(300) });
-        line = Repository.BuildLines(all)[0];
-        Assert.Equal((false, "b2"), (line.Conflict, line.CurrentId));
+        var made = 0;
+        Revision File(string? version, string? date = null, bool edit = false) => new()
+        {
+            Id = $"{++made:00}", Sha256 = $"{made}", VendorRevision = version, FileDate = date, Origin = edit ? Origins.Modified : Origins.Vendor, CommunityBase = edit ? version : null, CreatedAt = DateTimeOffset.UnixEpoch.AddDays(made),
+        };
+        // Each list starts with the version that has to win, so what was added last does not decide.
+        void Wins(params Revision[] all) { var line = Repository.BuildLines([.. all])[0]; Assert.Equal((all[0].Id, false), (line.CurrentId, line.Conflict)); }
+        Wins(File("V2.10"), File("V2.9"), File("V1.99"), File(null, "2026-01-01"));
+        Wins(File("0x10"), File("0x0F"));
+        Wins(File("2.1.1"), File("2.1"));
+        Wins(File("V2.3-20250101", "20250101"), File("V2.35-20240101", "20240101")); // GSDML names the version of its language
+        Wins(File("V2", "2025-01-01"), File("V2", "2024-01-01"));
+        Wins(File(null, "2025-01-01"), File(null, "2024-01-01"));
+        Wins(File("V1"), File("V2", edit: true), File("V1", edit: true));
+        // Without any file of the vendor, the latest edit has to do.
+        Wins(File("V2", edit: true), File("V1", edit: true));
+        // Nothing but the time of adding is left to tell these apart.
+        var (one, two) = (File("V2"), File("V2"));
+        Assert.Equal(two.Id, Repository.BuildLines([one, two])[0].CurrentId);
+    }
+
+    [Fact]
+    public void Any_version_can_be_exported_and_added_to_a_project()
+    {
+        static string Gsd(string version) => Samples.Gsd().Replace("Revision = \"V1.0\"", "Revision = \"" + version + "\"");
+        Revision Put(string version) => _repo.GetRevision(Add(new InputFile("EXWO0ABC.gsd", Samples.Bytes(Gsd(version)))).RevisionId!);
+        var old = Put("V2.3"); var edit = _repo.SaveText(old.Id, Gsd("V2.3") + "; ours\n", "x", "pat"); var latest = Put("V2.4");
+        string[] Names(ExportOptions options, out string text)
+        {
+            var output = new MemoryStream();
+            _repo.Export([old.DeviceId], output, options);
+            using var zip = new ZipArchive(new MemoryStream(output.ToArray()));
+            using var reader = new StreamReader(zip.Entries.First(e => e.Name.EndsWith(".gsd")).Open());
+            text = reader.ReadToEnd();
+            return [.. zip.Entries.Select(e => e.FullName).Where(n => n.EndsWith(".gsd"))];
+        }
+        Assert.Equal(["EXWO0ABC.gsd"], Names(new() { Flat = true }, out var text)); Assert.Contains("V2.4", text);
+        Assert.Equal(["EXWO0ABC.gsd"], Names(new() { Flat = true, Chosen = [edit.Id] }, out text)); Assert.Contains("; ours", text);
+        Assert.Equal([edit.Sha256], _repo.NeededForExport([old.DeviceId], new() { Chosen = [edit.Id] }).Files);
+        Assert.Equal(3, Names(new() { AllRevisions = true }, out _).Length);
+        Assert.Throws<DeviceRepoException>(() => _repo.Export([old.DeviceId], new MemoryStream(), new() { Chosen = ["elsewhere"] }));
+
+        // A project that took the edit is offered the next edit of that version, and the vendor's newer file while there is none.
+        var pat = new Viewer("pat", true);
+        string Offered(string project) => _repo.GetProject(project, pat).Files.Single().Newer?.Id ?? "";
+        var standard = _repo.CreateProject(new() { Name = "Standard" }, pat).Id; _repo.AddDevicesToProject(standard, [old.DeviceId], pat);
+        Assert.Equal((latest.Id, ""), (_repo.GetProject(standard, pat).Files.Single().Item.RevisionId, Offered(standard)));
+        var ours = _repo.CreateProject(new() { Name = "Ours" }, pat).Id; _repo.AddRevisionsToProject(ours, [edit.Id], pat);
+        Assert.Equal(latest.Id, Offered(ours));
+        var next = _repo.SaveText(edit.Id, Gsd("V2.3") + "; ours 2\n", "x", "pat");
+        Assert.Equal((next.Id, ""), (Offered(ours), Offered(standard)));
     }
 
     [Theory, InlineData(false), InlineData(true)]
@@ -195,7 +245,7 @@ public sealed class RepositoryTests : IDisposable
             c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; PRAGMA user_version = 6"; c.ExecuteNonQuery();
         }
         using var repo = new Repository(folder, server);
-        Assert.Equal(["1.0", "1.1", "1.0", null], repo.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
+        Assert.Equal([null, "1.0", "1.1", "1.0"], repo.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
         // Apps hear of the server's numbers as of any other change.
         Assert.Equal(server ? 3 : 0, repo.GetChanges(seq, new Viewer(null, true)).Changes.Revisions.Count);
     }
@@ -219,7 +269,7 @@ public sealed class RepositoryTests : IDisposable
         _repo.ResolveConflict(a.Id, "Keep a", "pat");
         var line = _repo.GetDevice(first.DeviceId!).Lines[0];
         Assert.False(line.Conflict);
-        Assert.Contains("; a", _repo.GetText(line.Revisions.First(r => r.Id == line.CurrentId)).Text);
+        Assert.Contains("; a", _repo.GetText(line.Revisions.First(r => r.Id == Assert.Single(line.EndIds))).Text);
     }
 
     [Fact]

@@ -118,8 +118,8 @@ public sealed partial class Repository : IDisposable
         if (version < 5) AddMarks(db, tx);
         // 5 to 6: the installed firmware of each file in a project.
         if (version < 6) Execute(db, tx, "ALTER TABLE project_items ADD COLUMN installed TEXT" + (version < 4 ? "" : "; ALTER TABLE project_version_files ADD COLUMN installed TEXT"));
-        // Edits of different versions of the vendor's file are no conflict since 7.
-        if (version < 7) foreach (var id in Query(db, tx, $"SELECT DISTINCT device_id FROM revisions WHERE origin = '{Origins.Modified}' UNION SELECT id FROM devices WHERE conflict = 1", r => r.GetString(0))) Refresh(db, tx, id);
+        // Since 7 the current file is the vendor's latest one, and edits of different versions are no conflict.
+        if (version < 7) foreach (var id in Query(db, tx, "SELECT device_id FROM revisions GROUP BY device_id HAVING COUNT(*) > 1", r => r.GetString(0))) Refresh(db, tx, id);
         // An app reads the server's list again from the start, for what the earlier version did not know.
         Execute(db, tx, "DELETE FROM meta WHERE key = 'sync_cursor'");
         Execute(db, tx, $"PRAGMA user_version = {SchemaVersion}");
@@ -292,16 +292,14 @@ public sealed partial class Repository : IDisposable
     }
 
     /// <summary>
-    /// Groups revisions into lines and finds the current one in each. Two edits of the same version of the vendor's file, of which neither
-    /// came after the other, are a conflict that someone has to resolve. Edits of different versions stand side by side. Of those, the
-    /// version is current that was added or restored last, so an edit of an older one leaves the current file as it is. Two versions that were
-    /// added without knowing of each other are a conflict too.
+    /// Groups revisions into lines, and the revisions of a line by the version of the vendor's file. Two edits of one version are a conflict
+    /// if neither came after the other and nobody knew of both. Someone has to resolve it, but it does not touch the current file.
     /// </summary>
     public static List<RevisionLine> BuildLines(List<Revision> all)
     {
         var byId = all.ToDictionary(r => r.Id);
         // Goes through deleted revisions too, so that deleting one in the middle does not bring its parent back.
-        var before = all.ToDictionary(r => r.Id, r =>
+        var before = all.Where(r => !r.Deleted).ToDictionary(r => r.Id, r =>
         {
             var found = new HashSet<string>();
             var queue = new Queue<string>(Parents(r));
@@ -310,27 +308,23 @@ public sealed partial class Repository : IDisposable
                     foreach (var next in Parents(parent)) queue.Enqueue(next);
             return found;
         });
-        var superseded = all.Where(r => !r.Deleted).SelectMany(r => before[r.Id]).ToHashSet();
+        var superseded = before.Values.SelectMany(b => b).ToHashSet();
         var lines = new List<RevisionLine>();
-        foreach (var group in all.GroupBy(r => (Variant: r.Variant.ToLowerInvariant(), r.Language)))
+        foreach (var group in all.Where(r => !r.Deleted).GroupBy(r => (Variant: r.Variant.ToLowerInvariant(), r.Language)))
         {
-            var revisions = group.Where(r => !r.Deleted).OrderByDescending(r => r.Historical ? 0 : 1)
-                .ThenByDescending(r => r.Historical ? r.FileDate : null, StringComparer.Ordinal)
-                .ThenByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
-            if (revisions.Count == 0) continue;
-            var heads = revisions.Where(r => !r.Historical && !superseded.Contains(r.Id)).ToList();
-            var ends = revisions.Where(r => !revisions.Any(later => later.SourceVersion == r.SourceVersion && before[later.Id].Contains(r.Id))).ToList();
-            var sources = heads.Select(h => h.SourceVersion).Distinct().ToList();
-            // When a version became the current one: it was added, or it was restored or kept in place of another.
-            var starts = group.Where(r => !r.Historical && (!Parents(r).Any() || Parents(r).Any(p => byId.TryGetValue(p, out var parent) && parent.SourceVersion != r.SourceVersion))).ToLookup(r => r.SourceVersion);
-            var leading = sources.Where(s => !sources.Any(other => other != s && starts[s].All(a => starts[other].Any(b => before[b.Id].Contains(a.Id))))).ToList();
-            var rivals = leading.Count == 0 ? heads : [.. heads.Where(h => leading.Contains(h.SourceVersion))];
-            var current = rivals.FirstOrDefault() ?? revisions[0];
-            // One conflict at a time: first which version is current, then the edits of each.
-            var choices = new[] { leading.Count > 1 ? rivals : [] }.Concat(sources.Select(s => ends.Where(e => !e.Historical && e.SourceVersion == s).ToList()))
-                // Two people adding the same contents is not a disagreement.
-                .FirstOrDefault(c => c.Select(r => r.Sha256).Distinct().Count() > 1);
-            lines.Add(new RevisionLine(revisions[0].Variant, group.Key.Language, current.Id, choices is not null, [.. (choices ?? heads).Select(r => r.Id)], revisions) { EndIds = [.. ends.Select(e => e.Id)] });
+            var versions = group.GroupBy(r => r.SourceVersion).Select(g => (
+                Files: g.Where(r => r.Origin != Origins.Modified).OrderByDescending(r => r, VendorOrder).ToList(),
+                Edits: g.Where(r => r.Origin == Origins.Modified).OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList()))
+                .OrderByDescending(v => v.Files.FirstOrDefault() ?? v.Edits[0] with { VendorRevision = v.Edits[0].CommunityBase }, VendorOrder).ToList();
+            var revisions = versions.SelectMany(v => v.Files.Concat(v.Edits)).ToList();
+            var current = versions.SelectMany(v => v.Files).FirstOrDefault() ?? revisions[0];
+            var ends = versions.Select(v => v.Edits.Where(e => !v.Files.Concat(v.Edits).Any(later => before[later.Id].Contains(e.Id))).ToList()).ToList();
+            // Two people saving the same contents is not a disagreement. One that was settled by adding something after both is over.
+            var choices = ends.FirstOrDefault(e => e.Select(r => r.Sha256).Distinct().Count() > 1 && e.Any(r => !superseded.Contains(r.Id)));
+            lines.Add(new RevisionLine(revisions[0].Variant, group.Key.Language, current.Id, choices is not null, choices is null ? [current.Id] : [.. choices.Select(r => r.Id)], revisions)
+            {
+                EndIds = [.. ends.SelectMany(e => e).Select(e => e.Id)],
+            });
         }
         return [.. lines.OrderBy(l => l.Variant, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.Language == "default" ? "" : l.Language, StringComparer.Ordinal)];
 
@@ -341,13 +335,14 @@ public sealed partial class Repository : IDisposable
 
     /// <summary>Saves edited text as a new revision based on <paramref name="basedOnId"/>.</summary>
     /// <param name="major">Whether the community number goes up by a major one.</param>
-    public Revision SaveText(string basedOnId, string text, string? notes, string? author, bool major = false)
+    /// <param name="seen">Other edits of the same version that the person knew of. This one then comes after them and is no conflict.</param>
+    public Revision SaveText(string basedOnId, string text, string? notes, string? author, bool major = false, IReadOnlyCollection<string>? seen = null)
     {
         var original = GetRevision(basedOnId);
-        return SaveEdit(original, TextCodec.Encode(text, GetText(original)), notes, author, major);
+        return SaveEdit(original, TextCodec.Encode(text, GetText(original)), notes, author, major, seen);
     }
 
-    private Revision SaveEdit(Revision original, byte[] data, string? notes, string? author, bool major)
+    private Revision SaveEdit(Revision original, byte[] data, string? notes, string? author, bool major, IReadOnlyCollection<string>? seen)
     {
         if (string.IsNullOrWhiteSpace(notes)) throw new DeviceRepoException("Say what you changed in the revision notes.");
         if (Identity.Sha256(data) == original.Sha256) throw new DeviceRepoException("Nothing was changed, so there is no new revision to save.");
@@ -361,6 +356,8 @@ public sealed partial class Repository : IDisposable
         Write((db, tx) =>
         {
             revision = WithNextNumber(db, tx, revision, major);
+            if (seen is { Count: > 0 })
+                revision = revision with { MergedIds = [.. OthersInLine(db, tx, revision).Where(r => !r.Deleted && r.Id != original.Id && r.Origin == Origins.Modified && r.CommunityBase == revision.CommunityBase && seen.Contains(r.Id)).Select(r => r.Id)] };
             InsertRevision(db, tx, revision);
             TouchDevice(db, tx, original.DeviceId, author);
             KeepOwn(db, tx, original.DeviceId);
@@ -385,18 +382,18 @@ public sealed partial class Repository : IDisposable
         return revision;
     }
 
-    /// <summary>Makes an earlier revision current again by adding a copy of it to the history.</summary>
+    /// <summary>Makes an earlier edit the latest one of its version again, by adding a copy of it. The current file stays the vendor's.</summary>
     public Revision Restore(string revisionId, string? author)
     {
         var old = GetRevision(revisionId);
+        if (old.Origin != Origins.Modified) throw new DeviceRepoException("This is the vendor's own file, which never changes. Only an edited file can be restored.");
         var line = GetDevice(old.DeviceId).Lines.First(l => l.Revisions.Any(r => r.Id == old.Id));
-        if (line.CurrentId == old.Id) throw new DeviceRepoException("This is already the current revision.");
+        if (line.EndIds.Contains(old.Id)) throw new DeviceRepoException("This is already the latest edit of its version.");
         if (line.Conflict) throw new DeviceRepoException("Resolve the conflict first.");
-        // The latest edit of its own version is replaced as well, or the next edit would be in conflict with that one.
-        var replaced = line.Revisions.Where(r => r.Id != line.CurrentId && r.SourceVersion == old.SourceVersion && line.EndIds.Contains(r.Id)).Select(r => r.Id);
+        var latest = line.Revisions.Where(r => r.SourceVersion == old.SourceVersion && line.EndIds.Contains(r.Id)).Select(r => r.Id).ToList();
         var revision = old with
         {
-            Id = Identity.New(), ParentId = line.CurrentId, MergedIds = [.. replaced], CreatedAt = DateTimeOffset.UtcNow, Author = author, Historical = false,
+            Id = Identity.New(), ParentId = latest.FirstOrDefault() ?? old.Id, MergedIds = [.. latest.Skip(1)], CreatedAt = DateTimeOffset.UtcNow, Author = author, Historical = false,
             Notes = $"Restored the revision from {old.CreatedAt:yyyy-MM-dd HH:mm} UTC.", Seq = 0,
         };
         Write((db, tx) => { InsertRevision(db, tx, revision); TouchDevice(db, tx, old.DeviceId, author); });

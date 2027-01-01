@@ -30,19 +30,20 @@ internal sealed class FileView : UserControl
         var search = SearchPanel.Install(editor);
 
         var notes = Input(hint: "What did you change?");
+        // The latest edits of the same version, if this is another one. In a conflict, none of them comes after the others.
+        var latest = line.Conflict || line.EndIds.Contains(r.Id) ? [] : line.Revisions.Where(x => x.SourceVersion == r.SourceVersion && line.EndIds.Contains(x.Id)).ToList();
         var (number, major) = CommunityChoice(line, r.SourceVersion);
         async Task Leave() { if (!edit || !editor.IsModified || await Dialogs.Confirm(this, "Leave without saving?", "Your changes to this file will be lost.", "Leave")) main.GoBack(); }
         var title = Lead(Ui.Button(null, Leave, "back", "plain", "Back"), Col(0, Text(r.FileName, "mono"), Text($"{Name(detail.Device)}, {Date(r.CreatedAt)}", "muted small")));
         Control head = edit
             ? Head(title, Ui.Button("Cancel", Leave), Ui.Button("Save as new revision", () =>
             {
-                var saved = repo.SaveText(r.Id, editor.Text, notes.Text, main.State.Author, major());
+                var saved = repo.SaveText(r.Id, editor.Text, notes.Text, main.State.Author, major(), [.. latest.Select(x => x.Id)]);
                 main.Toast(saved.Warning is not null && saved.Warning != r.Warning ? "Saved, but check the file. " + saved.Warning : $"Saved as community v{saved.CommunityVersion} from {saved.CommunityBase}.", saved.Warning is not null && saved.Warning != r.Warning);
                 main.GoBack();
             }, null, "primary"))
             : Head(title, Ui.Button("Find", () => { search.Open(); search.Focus(); }, "search", tip: "Ctrl+F"), Ui.Button("Save as", () => Dialogs.SaveRevision(main, r), "export"), Ui.Button("Edit", () => main.Replace("browse", () => new FileView(main, revisionId, true)), "edit"));
-        var top = Col(10, head, edit && !line.EndIds.Contains(r.Id) ? Note("warning", "There is a newer edit of this version. Saving this one next to it creates a conflict to resolve.")
-            : edit && line.Revisions.First(x => x.Id == line.CurrentId).SourceVersion is { } current && current != r.SourceVersion ? Note("info", $"Your edit will belong to {r.SourceVersion}. The current file, from {current}, stays the same.") : null, edit ? Field("What did you change?", notes) : null, edit ? number : null);
+        var top = Col(10, head, edit && latest.Count > 0 ? Note("warning", $"{Community(latest[0])} is the latest variant of this version. What you save comes after it, but has its changes only if this file has them.") : null, edit ? Field("What did you change?", notes) : null, edit ? number : null);
         top.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(top, Dock.Top);
         var frame = new Border { Classes = { "panel" }, Child = editor, ClipToBounds = true };

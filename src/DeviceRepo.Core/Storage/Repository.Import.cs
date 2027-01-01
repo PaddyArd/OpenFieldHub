@@ -130,23 +130,21 @@ public sealed partial class Repository
                 return;
             }
             var current = line?.Revisions.First(r => r.Id == line.CurrentId);
-            var historical = current?.FileDate is not null && parsed.FileDate is not null
-                && string.CompareOrdinal(parsed.FileDate, current.FileDate) < 0 && !options.Modified;
             var revisionId = Identity.ImportedRevisionId(id, variant, parsed.Language, sha);
             var returns = duplicate is null && existing.Any(r => r.Id == revisionId);
             if (returns && !MayAddAgain(db, tx, revisionId, options.Author, options.MayPutBack)) throw new DeletedException(name);
             var revision = NewRevision(id, line?.Variant ?? variant, parsed.Language, name, sha, file.Data.Length, parsed) with
             {
-                Id = revisionId, Origin = options.Modified ? Origins.Modified : Origins.Vendor,
-                Notes = Blank(options.Notes), Author = options.Author, CreatedAt = now, ParentId = historical ? null : current?.Id, Historical = historical,
+                Id = revisionId, Origin = options.Modified ? Origins.Modified : Origins.Vendor, Notes = Blank(options.Notes), Author = options.Author, CreatedAt = now,
             };
-            var beside = false;
+            var historical = !options.Modified && current is not null && current.Origin != Origins.Modified && CompareVendorVersions(revision, current) < 0;
+            revision = revision with { ParentId = historical ? null : current?.Id, Historical = historical };
             if (options.Modified)
             {
-                // An edit of another version than the current one goes beside it, and not in its place.
+                // It comes after the latest edit of its own version, or after the vendor's file of that version.
                 var source = options.Community?.Base ?? FindSource(OthersInLine(db, tx, revision), revision);
-                if (current is not null && current.SourceVersion != source && line!.Revisions.FirstOrDefault(r => r.SourceVersion == source && line.EndIds.Contains(r.Id)) is { } end)
-                    (revision, beside) = (revision with { ParentId = end.Id }, true);
+                var same = line?.Revisions.Where(r => r.SourceVersion == source).ToList() ?? [];
+                if ((same.FirstOrDefault(r => line!.EndIds.Contains(r.Id)) ?? same.FirstOrDefault()) is { } last) revision = revision with { ParentId = last.Id };
                 revision = options.Community is { } number ? WithFreeNumber(db, tx, revision with { CommunityMajor = number.Major, CommunityMinor = number.Minor, CommunityBase = number.Base }) : WithNextNumber(db, tx, revision, options.Major);
             }
             var comesBack = device.Deleted && !IsPurged(db, tx, id) || returns && !IsPurged(db, tx, revisionId);
@@ -159,8 +157,8 @@ public sealed partial class Repository
             KeepOwn(db, tx, id);
             // A deleted file returns to its old place in the history, which may not be the newest one.
             var stays = returns && BuildLines(Query(db, tx, "SELECT * FROM revisions WHERE device_id = $id", ReadRevision, ("$id", id))).First(l => l.Revisions.Any(r => r.Id == revisionId)).CurrentId != revisionId;
-            result = beside ? new ImportResult(name, ImportStatus.NewRevision, id, revision.Id, $"Added as an edit of {revision.CommunityBase}. The current file stays the same.")
-                : stays ? new ImportResult(name, ImportStatus.NewRevision, id, revisionId, "Put back into the history. A newer file stays current. To use this one, open it there and choose Restore.")
+            result = options.Modified && current is not null && !returns ? new ImportResult(name, ImportStatus.NewRevision, id, revision.Id, parsed.Warning ?? $"Added as community v{revision.CommunityVersion} from {revision.CommunityBase}.")
+                : stays ? new ImportResult(name, ImportStatus.NewRevision, id, revisionId, "Put back into the history. Another file stays current.")
                 : isNew ? new ImportResult(name, ImportStatus.Added, id, revision.Id, parsed.Warning)
                 : current is not null ? new ImportResult(name, ImportStatus.NewRevision, id, revision.Id,
                     historical ? "Added to the history as an older release." : parsed.Warning)

@@ -111,8 +111,9 @@ Rules to keep:
 
 - **Record IDs come from the content.** `Identity` makes the ID of a device from its format, vendor and ident number, and the ID of an imported revision from its device and checksum. Two people who add the same file offline make the same record. A change to `Identity` splits existing devices in two.
 - **Revisions form lines.** A line is one variant and language of a device. `ParentId` links a revision to the one it was made from.
-- **A conflict is two ends for one version of the vendor's file**, as `SourceVersion` has it. Ends of different versions stand side by side, and `BuildLines` finds the current one among them: the version that took the place of the others last, by descent and not by the clock. Resolving a conflict adds a revision whose `MergedIds` names the others. An app from before community numbers still shows ends of different versions as a conflict.
-- **A community number stands for one content of a line and one version of the vendor's file.** `CommunityBase` holds that version, as `SourceVersion` of the vendor's file had it. `Repository.Community.cs` finds it through `ParentId`, and gives an edit the next number of that version, never one that a deleted edit had. Restoring and resolving copy both with the contents, because the parent of a restored revision is the one it replaced. The server may change the number of a revision that it receives, so an app takes over what the server sends.
+- **The current file is the vendor's latest.** `BuildLines` orders a line by `CompareVendorVersions` in `Repository.Community.cs`: first the numbers in the version, then the date in the file, then the time it was added. Nobody has to choose, and every copy of the library finds the same file. An edit is the current file only if the line has no file of the vendor.
+- **A conflict is two ends among the edits of one version of the vendor's file**, as `SourceVersion` has it. `EndIds` has the latest edit of each version, and `HeadIds` what there is to choose from. Files of the vendor are never in conflict. Resolving one adds a revision whose `MergedIds` names the others, and so does an edit by someone who was told of the others: the editor sends them as `seen`. An app from before community numbers has the older rules, and shows the last edit as the current file.
+- **A community number stands for one content of a line and one version of the vendor's file.** `CommunityBase` holds that version, as `SourceVersion` of the vendor's file had it. `Repository.Community.cs` finds it through `ParentId`, and gives an edit the next number of that version, never one that a deleted edit had. Restoring and resolving copy both with the contents, because the parent of a restored revision is the edit it replaced. The server may change the number of a revision that it receives, so an app takes over what the server sends.
 - **Deleting only sets a flag**, so that the deletion can be synced. Call `Track` wherever the flag may change: it fills `recycled` and `audit`. After `RecycleDays` the server sets `purged` and removes contents that nothing else uses. The record stays as deleted for good, because an app may still have to hear of it. The app removes contents as described under Offline files.
 - **Files that are added together have one entry** in the audit trail. `Repository.Audit.cs` keeps the batch in memory while its requests arrive. The sender names it in the header `X-DeviceRepo-Batch`: the web page for an import in several uploads, and the app for a sync. For an app that sends no name, requests less than 10 minutes apart are one batch. Whoever logs something about a project in `ApplyPush` adds it to `LoggedProjects`, so that it is not logged twice.
 - **The server says who deleted something**, from the sign-in and never from the record. `Repository.Recycle.cs` decides who may restore it.
@@ -160,7 +161,7 @@ On the server every write gets the next number from one counter, stored in `seq`
 | Case | What happens |
 |:-----------------------------------------|:-------------------------------------------------|
 | Two edits of the same version of a file | Both are kept, and the line is in conflict. |
-| Edits of different versions of the vendor's file | Both are kept side by side. The version that was added last stays current. |
+| Edits of different versions of the vendor's file | Both are kept, each below its version. The vendor's latest file stays current. |
 | Two people edited a file under the same community number | The one that arrives later gets the next free number. What was restored from it goes along. |
 | An app or server from before community numbers sends none | The server gives one. An app keeps its own. |
 | Device details changed in both places | The newer change wins. Both texts of the notes are kept if both sides changed them. |
@@ -294,14 +295,14 @@ All paths start with `/api`. Except for `/info` and `/auth`, they need a sign-in
 | `POST /import` | Add files, as a form with `files` |
 | `GET /revisions/{id}/text`, `/file` | The text or the original file |
 | `POST /revisions/{id}/export` | Zip of one file with chosen pictures and documents |
-| `POST /revisions/{id}/edit` | Save text as a new revision: `text`, `notes`, and `major` for a major community number |
+| `POST /revisions/{id}/edit` | Save text as a new revision: `text`, `notes`, `major` for a major community number, and `seen` with the IDs of other edits that the person was told of |
 | `POST /revisions/{id}/restore`, `/resolve` | Go back to a revision, or settle a conflict |
 | `DELETE /revisions/{id}` | Delete a revision |
 | `POST /trust` | Say where files come from: `revisionIds` or `deviceIds`, `state`, `note` |
 | `POST /revisions/{id}/compatibility` | Add what a file fits: `bus`, `firmware`. Null leaves one alone, and an empty text clears it. |
 | `GET /signers`, `POST`, `DELETE /signers/{fingerprint}` | Trusted signers of packages, administrators only |
 | `GET /compare` | Compare `left` with `right` |
-| `POST /export` | Zip of devices |
+| `POST /export` | Zip of devices. `revisionIds` names files to take in place of the current ones. |
 | `POST /export/supporting` | Number and size of the pictures and documents of devices |
 | `GET`, `POST /projects` | List or make projects |
 | `POST /projects/import` | Read a project package |

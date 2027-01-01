@@ -11,7 +11,7 @@ namespace DeviceRepo.Server;
 public sealed record PasswordChange(string? Current, string? New);
 public sealed record NewUser(string? UserName, string? Password, bool IsAdmin, bool? SamePerson = null);
 public sealed record UserChange(bool? IsAdmin, bool? Disabled, string? Password);
-public sealed record TextEdit(string? Text, string? Notes, bool Major = false);
+public sealed record TextEdit(string? Text, string? Notes, bool Major = false, List<string>? Seen = null);
 public sealed record NoteBody(string? Notes);
 public sealed record FirmwareBody(string? Installed);
 public sealed record WebLink(string? Url, string? Caption);
@@ -22,7 +22,7 @@ public sealed record ProjectName(string? Name);
 public sealed record ProjectFromPlc(ProjectChanges Project, List<PlcChoice>? Choices);
 public sealed record ProjectExport(bool Flat, bool? Pictures, bool? Documents);
 public sealed record FileExport(List<string>? AttachmentIds);
-public sealed record ExportRequest(List<string>? DeviceIds, DeviceQuery? Query, bool AllRevisions, bool? Pictures, bool? Documents, bool Flat);
+public sealed record ExportRequest(List<string>? DeviceIds, DeviceQuery? Query, bool AllRevisions, bool? Pictures, bool? Documents, bool Flat, List<string>? RevisionIds = null);
 
 /// <summary>What the web page uses.</summary>
 internal static class ApiEndpoints
@@ -152,7 +152,7 @@ internal static class ApiEndpoints
         }).ForVisitors().InDemo();
         api.MapPost("/revisions/{id}/export", (string id, FileExport body, HttpContext http, Repository repo) =>
             ZipFile(http, Path.GetFileNameWithoutExtension(Shown(id, http, repo).FileName) + ".zip", file => repo.ExportFile(id, [.. (body.AttachmentIds ?? []).Where(a => !http.IsVisitor() || !Identity.IsNotes(a))], file))).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);
-        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName, body.Major)).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName, body.Major, body.Seen)).InCatalogue(Level.Administrator).InDemo();
         api.MapPost("/revisions/{id}/restore", (string id, HttpContext http, Repository repo) => repo.Restore(id, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
         api.MapPost("/revisions/{id}/resolve", (string id, NoteBody body, HttpContext http, Repository repo) => repo.ResolveConflict(id, body.Notes, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
         api.MapDelete("/revisions/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteRevision(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();
@@ -236,7 +236,7 @@ internal static class ApiEndpoints
         {
             var ids = Devices(body, http, repo);
             if (ids.Count == 0) throw new DeviceRepoException("Choose at least one device to export.");
-            var options = new ExportOptions { AllRevisions = body.AllRevisions, Pictures = body.Pictures ?? true, Documents = body.Documents ?? true, Flat = body.Flat, Anonymous = http.IsVisitor() };
+            var options = new ExportOptions { AllRevisions = body.AllRevisions, Chosen = body.RevisionIds ?? [], Pictures = body.Pictures ?? true, Documents = body.Documents ?? true, Flat = body.Flat, Anonymous = http.IsVisitor() };
             limits.CheckExport(http, ids, options);
             return ZipFile(http, $"device-files-{DateTime.UtcNow:yyyy-MM-dd}.zip", file => repo.Export(ids, file, options));
         }).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);

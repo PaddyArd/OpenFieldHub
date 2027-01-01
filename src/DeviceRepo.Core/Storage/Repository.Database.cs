@@ -122,7 +122,7 @@ public sealed partial class Repository
             """,
             ("$trust", current.Count == 0 ? TrustStates.Unverified : TrustColumn(device.Format, current, MarksOf(db, tx, id))), ("$count", revisions.Count), ("$languages", string.Join('|', lines.Select(l => l.Language).Distinct())),
             ("$variants", string.Join('|', lines.Select(l => l.Variant.Replace('|', '/')).Distinct(StringComparer.OrdinalIgnoreCase))),
-            ("$modified", current.Any(r => r.Origin == Origins.Modified) ? 1 : 0), ("$conflict", lines.Any(l => l.Conflict) ? 1 : 0),
+            ("$modified", revisions.Any(r => r.Origin == Origins.Modified) ? 1 : 0), ("$conflict", lines.Any(l => l.Conflict) ? 1 : 0),
             ("$sha", picture?.Sha256), ("$name", picture?.FileName), ("$documents", documents.Count), ("$search", string.Join('\n', search).ToLowerInvariant()), ("$id", id));
     }
 

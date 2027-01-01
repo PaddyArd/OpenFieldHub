@@ -52,8 +52,8 @@ public sealed class ServerTests : IDisposable
     private static Viewer As(string name) => new(name, name == "boss");
     private static string Edit(Repository repo, string device, string line, string who)
     {
-        var current = repo.GetDevice(device).Lines[0].CurrentId;
-        return repo.SaveText(current, repo.GetText(repo.GetRevision(current)).Text + line + "\n", line, who).Id;
+        var file = repo.GetDevice(device).Lines[0] is var all && all.EndIds.Count > 0 ? all.EndIds[0] : all.CurrentId;
+        return repo.SaveText(file, repo.GetText(repo.GetRevision(file)).Text + line + "\n", line, who).Id;
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class ServerTests : IDisposable
         Edit(b, id, "; from bob", "bob");
         await Sync(b, "bob"); await Sync(a, "ann");
         var line = a.GetDevice(id).Lines[0];
-        Assert.Equal((2, "bob", false), (line.Revisions.Count, line.Revisions[0].Author, line.Conflict));
+        Assert.Equal((2, "bob", false), (line.Revisions.Count, line.Revisions[1].Author, line.Conflict));
         var quiet = await Sync(a, "ann");
         Assert.Equal((0, 0), (quiet.Sent, quiet.FilesSent));
     }
@@ -105,7 +105,9 @@ public sealed class ServerTests : IDisposable
         a.ResolveConflict(keep, null, "ann");
         await Sync(a, "ann"); await Sync(b, "bob");
         Assert.False(b.GetDevice(id).Lines[0].Conflict);
-        Assert.Contains("; bob", b.GetText(b.GetRevision(b.GetDevice(id).Lines[0].CurrentId)).Text);
+        var line = b.GetDevice(id).Lines[0];
+        Assert.Contains("; bob", b.GetText(b.GetRevision(Assert.Single(line.EndIds))).Text);
+        Assert.Equal(Samples.GsdFile().Data, b.GetContent(b.GetRevision(line.CurrentId)));
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public sealed class ServerTests : IDisposable
         foreach (var r in batch.Revisions) Library.SaveUpload(older.GetContent(r), "boss");
         batch = batch with { Revisions = [.. batch.Revisions.Select(r => r with { Seq = 0, CommunityMajor = r.Origin == Origins.Vendor ? 5 : 0, CommunityMinor = 0, CommunityBase = null })] };
         Assert.Empty(Library.ApplyPush(batch, "boss", true).Rejected);
-        string?[] expected = ["1.0", null];
+        string?[] expected = [null, "1.0"];
         Assert.Equal(expected, Library.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
         var app = App("a");
         await Sync(app, "ann");
@@ -244,8 +246,10 @@ public sealed class ServerTests : IDisposable
         a.AddDevicesToProject(p, [pump, others[0]], As("ann"));
         await Sync(a, "ann"); await Sync(b, "bob");
 
-        // Pinned: an edit in the library does not change the project.
-        Edit(a, pump, "; r2", "ann");
+        // Pinned: a newer file in the library does not change the project. An edit is not even offered.
+        Edit(a, pump, "; ours", "ann");
+        Assert.Equal(0, a.ListProjects(As("ann"))[0].NewerCount);
+        a.Import([Samples.GsdFile(extra: "; r2")], new());
         Assert.Equal(1, a.ListProjects(As("ann"))[0].NewerCount);
         Assert.Equal(Samples.GsdFile().Data, a.GetProjectFile(p, a.GetProject(p, As("ann")).Files.First(f => f.Device!.Id == pump).Item.Id, As("ann")).Content);
 
@@ -253,7 +257,7 @@ public sealed class ServerTests : IDisposable
         b.AddDevicesToProject(p, [others[2]], As("bob"));
         b.RemoveFromProject(p, [b.GetProject(p, As("bob")).Files.First(f => f.Device!.Id == others[0]).Item.Id], As("bob"));
         a.UpdateProjectFiles(p, null, As("ann"));
-        Edit(b, pump, "; r2 other", "bob");
+        b.Import([Samples.GsdFile(extra: "; r2 other")], new());
         b.UpdateProjectFiles(p, null, As("bob"));
         await Sync(a, "ann"); await Sync(b, "bob"); await Sync(a, "ann");
 

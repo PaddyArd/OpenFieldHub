@@ -303,6 +303,8 @@ internal static class Ui
     };
     public static TextBox Password() => new() { PasswordChar = '•', MinHeight = 31 };
 
+    public static string VendorVersion(string? source) => source is null ? "Unknown vendor version" : source.StartsWith("file of ", StringComparison.Ordinal) ? "Vendor " + source : "Vendor version " + source;
+
     /// <summary>The number of an edited file, with the vendor's version that it was made from.</summary>
     public static string? Community(Revision r) => r.CommunityVersion is { } number ? $"Community v{number} from {r.CommunityBase}" : null;
 

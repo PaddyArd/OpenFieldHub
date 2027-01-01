@@ -11,7 +11,7 @@ One library for the device files of an automation team: GSD, GSDML, EDS and more
 | | |
 | --- | --- |
 | **Reads device files** | Vendor, model, ident number, network and more come from the file itself. |
-| **Keeps every version** | An edit or a newer release becomes a new revision. Languages such as `.gse` and `.gsg` sit under one device. |
+| **Keeps every version** | Files are grouped by the vendor's version, and edited ones stand below it with a community version of their own. The vendor's latest is the default, and you can export or add to a project any other. Languages such as `.gse` and `.gsg` sit under one device. |
 | **Finds them again** | Search, and filter by vendor, device type, file type, network, language and state. |
 | **Holds manuals** | Attach manuals, notes and pictures to a device. PDF, Markdown and text open in the web page and the app. |
 | **Works offline** | The app knows the whole library and keeps the files you choose on your computer. It can also copy them to ordinary folders for your engineering tools. |
