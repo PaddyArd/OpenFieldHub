@@ -1,4 +1,4 @@
-import { h, fill, supporting, icon, button, iconButton, get, download, dialog, select, language, date, plural, deviceName, community, block, toast, confirm, api, pill, formatIcon } from './ui.js';
+import { versionChoices, chosenVersions, h, fill, supporting, icon, button, iconButton, get, download, dialog, select, language, date, plural, deviceName, community, block, toast, confirm, api, pill, formatIcon } from './ui.js';
 import { navigate, state } from './main.js';
 import { addToProject } from './projects.js';
 import { downloadRevision } from './device.js';
@@ -129,10 +129,12 @@ export async function exportDialog(deviceIds, params, total) {
   const many = k => params.getAll(k);
   const query = deviceIds ? null : { text: params.get('text'), formats: many('format'), vendors: many('vendor'), networks: many('network'), categories: many('category'), languages: many('language'), trust: many('trust'), withPicture: params.has('picture'), withDocument: params.has('document'), modifiedOnly: params.has('modified'), conflictsOnly: params.has('conflicts'), deletedOnly: params.has('deleted') };
   const extras = await api('POST', '/export/supporting', { deviceIds, query });
+  const lines = deviceIds?.length === 1 ? (await get('/devices/' + deviceIds[0])).lines : [];
+  const choices = h('div', { class: 'col' }, versionChoices(lines));
   return dialog({
     title: deviceIds ? `Export ${plural(deviceIds.length, 'device')}` : `Export this result, ${plural(total, "device")}`, action: 'Export',
     body: [select('Folders', 'flat', [['', 'One folder per vendor and device'], ['1', 'All files in one folder, for import into an engineering tool']], ''),
-      select('Revisions', 'all', [['', 'Only the current files'], ['1', 'Every revision']], ''), supporting(extras)],
-    submit: v => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, pictures: !!v.pictures, documents: !!v.documents }),
+      select('Revisions', 'all', [['', choices.children.length ? 'One version of each file' : 'Only the current files, the latest vendor versions'], ['1', 'Every revision']], '', { onchange: e => { choices.hidden = !!e.target.value; } }), choices.children.length > 0 && choices, supporting(extras)],
+    submit: (v, form) => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, revisionIds: v.all ? null : chosenVersions(lines, form), pictures: !!v.pictures, documents: !!v.documents }),
   });
 }

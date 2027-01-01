@@ -85,8 +85,8 @@ public sealed class CatalogueSourceTests : IDisposable
         there.SaveText(there.GetDevice(verified).Lines[0].CurrentId, there.GetText(there.GetRevision(there.GetDevice(verified).Lines[0].CurrentId)).Text + "; x\n", "x", "zed");
         await client.CopyAsync(_here, verified, false, "ann", false);
         var now = _here.GetDevice(verified);
-        Assert.Equal((Origins.Modified, TrustStates.Draft), (now.Lines[0].Revisions.Single(r => r.Id == now.Lines[0].CurrentId).Origin, now.Trust[now.Lines[0].CurrentId].State));
-        Assert.Equal("1.0", now.Lines[0].Revisions.Single(r => r.Id == now.Lines[0].CurrentId).CommunityVersion);
+        var variant = Assert.Single(now.Lines[0].Revisions, r => r.Origin == Origins.Modified);
+        Assert.Equal((TrustStates.Draft, "1.0", revision.Id), (now.Trust[variant.Id].State, variant.CommunityVersion, now.Lines[0].CurrentId));
         // What was deleted here does not come back this way for everyone.
         _here.SetDeviceDeleted(verified, true, "boss");
         Assert.Contains("deleted", (await Assert.ThrowsAsync<DeviceRepoException>(() => client.CopyAsync(_here, verified, false, "ann", false))).Message);

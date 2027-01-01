@@ -13,6 +13,34 @@ public sealed partial class Repository
         [.. Query(db, tx, "SELECT * FROM revisions WHERE device_id = $d AND language = $l AND id <> $id", ReadRevision, ("$d", revision.DeviceId), ("$l", revision.Language), ("$id", revision.Id))
             .Where(r => r.Variant.Equals(revision.Variant, StringComparison.OrdinalIgnoreCase))];
 
+    private static readonly Comparer<Revision> VendorOrder = Comparer<Revision>.Create(CompareVendorVersions);
+
+    /// <summary>
+    /// Which of two files the vendor released later. The numbers in the version decide, part by part, so 2.10 is after 2.9. A file that
+    /// states no version comes before all that do. Next are the date in the file and the time it was added. GSDML files go by their date
+    /// first, because the version there is that of the GSDML language.
+    /// </summary>
+    internal static int CompareVendorVersions(Revision a, Revision b)
+    {
+        var order = string.CompareOrdinal(Dated(a), Dated(b));
+        if (order == 0) order = CompareNumbers(Numbers(a), Numbers(b));
+        if (order == 0) order = string.CompareOrdinal(a.FileDate ?? "", b.FileDate ?? "");
+        if (order == 0) order = a.CreatedAt.CompareTo(b.CreatedAt);
+        return order != 0 ? order : string.CompareOrdinal(b.Id, a.Id);
+
+        static string Dated(Revision r) => r.FileDate is not null && r.VendorRevision?.Contains(r.FileDate, StringComparison.Ordinal) == true ? r.FileDate : "";
+        static List<System.Numerics.BigInteger> Numbers(Revision r) => r.VendorRevision is null || r.VendorRevision.StartsWith(DateLabel, StringComparison.Ordinal) ? []
+            : [.. VersionNumber().Matches(r.VendorRevision).Select(m => m.Groups[1].Success ? System.Numerics.BigInteger.Parse("0" + m.Groups[1].Value, System.Globalization.NumberStyles.HexNumber) : System.Numerics.BigInteger.Parse(m.Value))];
+        static int CompareNumbers(List<System.Numerics.BigInteger> x, List<System.Numerics.BigInteger> y)
+        {
+            for (var i = 0; i < Math.Min(x.Count, y.Count); i++) if (x[i].CompareTo(y[i]) is not 0 and var n) return n;
+            return x.Count.CompareTo(y.Count);
+        }
+    }
+
+    internal const string DateLabel = "file of ";
+    [System.Text.RegularExpressions.GeneratedRegex("0x([0-9a-f]+)|[0-9]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase)] private static partial System.Text.RegularExpressions.Regex VersionNumber();
+
     private static (int Major, int Minor) NumberOf(Revision r) => (r.CommunityMajor, r.CommunityMinor);
 
     /// <summary>The version of the vendor's file that this edit goes back to.</summary>

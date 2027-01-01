@@ -8,6 +8,8 @@ public sealed record ExportOptions
 {
     /// <summary>Every revision instead of only the current ones.</summary>
     public bool AllRevisions { get; init; }
+    /// <summary>Files to take in place of the current ones, for example an older vendor version or a community variant.</summary>
+    public IReadOnlyCollection<string> Chosen { get; init; } = [];
     public bool Pictures { get; init; } = true;
     public bool Documents { get; init; } = true;
     /// <summary>All files in one folder, which suits engineering tools that import a whole folder.</summary>
@@ -22,6 +24,8 @@ public sealed partial class Repository
     public int Export(IEnumerable<string> deviceIds, Stream output, ExportOptions options)
     {
         var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Author,Date,Notes,Source,Signature,Bus revision,Firmware,Community version,Edited from\r\n");
+        if (options.Chosen.Count > 0 && options.Chosen.Except(deviceIds.Distinct().SelectMany(d => GetDevice(d).Lines).SelectMany(l => l.Revisions).Select(r => r.Id)).Any())
+            throw new DeviceRepoException("One of the chosen versions is not in the library any more, or belongs to another device.");
         var count = 0;
         using var package = new Package(output);
         foreach (var id in deviceIds.Distinct())
@@ -30,11 +34,11 @@ public sealed partial class Repository
             var (device, lines, _, _) = detail;
             var folder = options.Flat ? "" : DeviceFolder(device);
             foreach (var line in lines)
-                foreach (var revision in options.AllRevisions ? line.Revisions : line.Revisions.Where(r => r.Id == line.CurrentId))
+                foreach (var revision in Exported(line, options))
                 {
-                    // Older revisions share the file name, so they go into dated folders. The name itself matters to engineering tools.
-                    var older = revision.Id == line.CurrentId ? "" : $"older revisions/{revision.CreatedAt:yyyy-MM-dd HHmmss}/";
-                    var path = package.Add(folder + older, revision.FileName, GetContent(revision), revision.CreatedAt);
+                    // The other revisions share the file name, so they go into dated folders. The name itself matters to engineering tools.
+                    var other = !options.AllRevisions || revision.Id == line.CurrentId ? "" : $"other revisions/{revision.CreatedAt:yyyy-MM-dd HHmmss}/";
+                    var path = package.Add(folder + other, revision.FileName, GetContent(revision), revision.CreatedAt);
                     list.AppendJoin(',', ((string?[])[path, device.Format, device.Vendor, revision.Model ?? device.Model, device.Ident, revision.VendorRevision, revision.Language,
                         revision.Origin, options.Anonymous ? null : revision.Author, revision.CreatedAt.ToString("yyyy-MM-dd HH:mm"), options.Anonymous ? null : revision.Notes, .. TrustCells(detail.Trust[revision.Id]), revision.CommunityVersion, revision.CommunityBase]).Select(Csv)).Append("\r\n");
                     count++;
@@ -43,6 +47,13 @@ public sealed partial class Repository
         }
         package.Add("", "contents.csv", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(list.ToString())], DateTimeOffset.UtcNow);
         return count;
+    }
+
+    private static IEnumerable<Revision> Exported(RevisionLine line, ExportOptions options)
+    {
+        if (options.AllRevisions) return line.Revisions;
+        var chosen = line.Revisions.Where(r => options.Chosen.Contains(r.Id)).ToList();
+        return chosen.Count > 0 ? chosen : line.Revisions.Where(r => r.Id == line.CurrentId);
     }
 
     /// <summary>For the list of contents. What a person typed is marked, so that nobody takes it for something that the file says.</summary>

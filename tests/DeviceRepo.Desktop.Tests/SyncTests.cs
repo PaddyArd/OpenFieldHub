@@ -354,8 +354,9 @@ public sealed class SyncTests : IAsyncLifetime
 
         Start(new Uri(_address).Port); await Ready();
         await site.SyncAsync(); await office.SyncAsync();
-        Assert.Equal("On site", office.Repository.GetDevice(id).Lines[0].Revisions[0].Notes);
-        Assert.Contains("; x", office.Repository.GetText(office.Repository.GetDevice(id).Lines[0].Revisions[0]).Text);
+        var arrived = Assert.Single(office.Repository.GetDevice(id).Lines[0].Revisions, r => r.Origin == Origins.Modified);
+        Assert.Equal("On site", arrived.Notes);
+        Assert.Contains("; x", office.Repository.GetText(arrived).Text);
     }
 
     /// <summary>Runs a command of the server's program, as "docker compose run --rm snapshots" does.</summary>

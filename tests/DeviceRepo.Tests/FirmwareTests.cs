@@ -81,7 +81,7 @@ public sealed class FirmwareTests : IDisposable
         Assert.Equal("V3.5", File(repo.ImportProject(zip.ToArray(), _ann).Id).Item.Installed);
 
         // The device is still the same one after its file was updated. The new file is checked by itself.
-        repo.SaveText(file, Samples.Gsd().Replace("Pump 1", "Pump 1 "), "Edited", "ann");
+        repo.Import([Samples.GsdFile(extra: "; newer release")], new());
         Assert.Equal(1, repo.UpdateProjectFiles(project, null, _ann));
         Assert.Equal(("V3.5", "unknown"), (File(project).Item.Installed, File(project).Firmware!.State));
     }

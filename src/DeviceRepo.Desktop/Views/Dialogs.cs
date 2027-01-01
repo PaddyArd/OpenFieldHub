@@ -183,31 +183,48 @@ internal static class Dialogs
     public static async Task AddToProject(MainWindow main, IReadOnlyCollection<string> devices, IReadOnlyCollection<string> revisions)
     {
         var repo = main.State.Repository;
-        var id = await PickProject(main, "Add to project", "Add", devices.Count > 0 ? "The current file of each device is added, and stays the same until you update it in the project." : null);
+        var lines = devices.Count == 1 ? Repository.ForProject(repo.GetDevice(devices.First())) : [];
+        var (versions, read) = VersionChoices(lines);
+        var id = await PickProject(main, "Add to project", "Add", devices.Count == 0 ? null : versions is not null ? "The file stays the same until you update it in the project."
+            : "The latest vendor version of each device is added, and stays the same until you update it in the project. To choose another version, open the device.", versions);
         if (id is null) return;
+        if (versions is not null) (devices, revisions) = ([], read());
         var added = repo.AddDevicesToProject(id, devices, main.State.Viewer) + repo.AddRevisionsToProject(id, revisions, main.State.Viewer);
         main.Toast(added > 0 ? $"{Plural(added, "file")} added to the project." : "These files are already in the project.");
     }
 
-    public static async Task<string?> PickProject(MainWindow main, string title, string action, string? note = null)
+    public static async Task<string?> PickProject(MainWindow main, string title, string action, string? note = null, Control? more = null)
     {
         var list = main.State.Repository.ListProjects(main.State.Viewer).Where(p => p.CanEdit).ToList();
-        if (list.Count == 0) return (await NewProject(main))?.Id;
-        var choice = Choice([.. list.Select(p => ((string?)p.Project.Id, Join(", ", p.Project.Name, p.Project.Number))), (null, "New project…")], list[0].Project.Id);
-        if (!await Form(main, title, Col(10, Field("Project", choice), note is null ? null : Text(note, "muted small", true)), action, () => { })) return null;
+        if (list.Count == 0 && more is null) return (await NewProject(main))?.Id;
+        var choice = Choice([.. list.Select(p => ((string?)p.Project.Id, Join(", ", p.Project.Name, p.Project.Number))), (null, "New project…")], list.FirstOrDefault()?.Project.Id);
+        if (!await Form(main, title, Col(10, Field("Project", choice), more, note is null ? null : Text(note, "muted small", true)), action, () => { })) return null;
         return Chosen(choice) as string ?? (await NewProject(main))?.Id;
+    }
+
+    /// <summary>Lets someone take another version than the current file of each line. Lines with only one file need no choice.</summary>
+    private static (Control? Body, Func<List<string>> Read) VersionChoices(List<RevisionLine> lines)
+    {
+        var boxes = lines.Where(l => l.Revisions.Count > 1).Select(l =>
+        {
+            var labels = l.Revisions.Select(r => r.Origin == Origins.Modified ? Community(r) ?? "Edited, from " + (r.CommunityBase ?? "an unknown version") : VendorVersion(r.SourceVersion)).ToList();
+            return (Line: l, Box: Choice(l.Revisions.Select((r, i) => (r.Id, labels[i] + (labels.Count(x => x == labels[i]) > 1 ? $", added {Date(r.CreatedAt)}" : "") + (r.Id == l.CurrentId ? " (current)" : ""))), l.CurrentId));
+        }).ToList();
+        return (boxes.Count == 0 ? null : Col(10, [.. boxes.Select(b => (Control)Field(Join(", ", "Version", b.Line.Variant, Language(b.Line.Language)), b.Box))]),
+            () => [.. lines.Where(l => l.Revisions.Count == 1).Select(l => l.CurrentId), .. boxes.Select(b => (string)Chosen(b.Box)!)]);
     }
 
     public static async Task Export(MainWindow main, List<string> ids)
     {
+        var (versions, chosen) = VersionChoices(ids.Count == 1 ? main.State.Repository.GetDevice(ids[0]).Lines : []);
         var flat = Choice([(false, "One folder per vendor and device"), (true, "All files in one folder, for import into an engineering tool")], false);
-        var all = Choice([(false, "Only the current files"), (true, "Every revision")], false);
+        var all = Choice([(false, versions is null ? "Only the current files, the latest vendor versions" : "One version of each file"), (true, "Every revision")], false, every => { if (versions is not null) versions.IsVisible = !every; });
         var (extras, read) = Supporting(main.State.Repository.GetSupporting(ids), new(true, true));
         var missing = 0;
         ExportOptions options = new();
-        if (!await Form(main, $"Export {Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), Field("Revisions", all), extras), "Export", async () =>
+        if (!await Form(main, $"Export {Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), Field("Revisions", all), versions, extras), "Export", async () =>
         {
-            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = (bool)Chosen(all)!, Pictures = read().Pictures, Documents = read().Documents };
+            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = (bool)Chosen(all)!, Chosen = chosen(), Pictures = read().Pictures, Documents = read().Documents };
             missing = await Fetch(main, main.State.Repository.NeededForExport(ids, options));
         })) return;
         if (await SaveAs(main, $"device-files-{DateTime.Now:yyyy-MM-dd}.zip", s => main.State.Repository.Export(ids, s, options))) Saved(main, "The export was saved.", missing);

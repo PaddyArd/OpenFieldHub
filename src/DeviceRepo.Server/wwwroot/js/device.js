@@ -1,4 +1,4 @@
-import { h, fill, icon, button, iconButton, get, api, dialog, confirm, field, select, language, date, size, plural, deviceName, community, communityChoice, block, toast, fileInput, files, dropZone, check, download, pill } from './ui.js';
+import { h, fill, icon, button, iconButton, get, api, dialog, confirm, field, select, language, date, size, plural, deviceName, community, communityChoice, vendorVersion, block, toast, fileInput, files, dropZone, check, download, pill } from './ui.js';
 import { navigate, refresh, state } from './main.js';
 import { addToProject } from './projects.js';
 import { exportDialog } from './browse.js';
@@ -7,7 +7,7 @@ import { editNotes } from './notes.js';
 import { trustBadge, trustDetails, setTrust, setCompatibility } from './trust.js';
 import { rating } from './submissions.js';
 
-const origin = r => r.origin === 'modified' ? h('span', { class: 'tag' }, 'Edited') : r.historical && h('span', { class: 'tag' }, 'Older release');
+const origin = r => r.origin === 'modified' && h('span', { class: 'tag' }, r.communityVersion ? 'Community v' + r.communityVersion : 'Edited');
 
 export async function device(params, id) {
   const detail = await get('/devices/' + id);
@@ -24,17 +24,20 @@ export async function device(params, id) {
   const line = l => h('section', { class: 'panel' },
     h('header', null, h('h2', null, l.variant || 'File'), h('span', { class: 'tag' }, language(l.language)), l.conflict && h('span', { class: 'tag bad' }, 'Conflict'), h('span', { class: 'muted small' }, plural(l.revisions.length, 'revision')), h('div', { class: 'grow' }),
       adds && uploadRevision(l)),
-    l.conflict && edits && h('div', { class: 'note error' }, 'This file was changed in two places at the same time. Compare the versions, then choose the one to keep. The other stays in the history.'),
-    l.revisions.map(r => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
+    l.conflict && edits && h('div', { class: 'note error' }, 'Two people changed the same version at the same time. Compare the versions, then choose the one to keep. The other stays in the history.'),
+    versions(l).map(({ source, files, edits: variants }) => h('div', { class: 'ver' }, h('div', { class: 'row' }, h('h3', null, vendorVersion(source)), !files.length && h('span', { class: 'muted small' }, 'The vendor\'s file is not in the library')),
+      files.map(r => entry(l, r)), variants.length > 0 && h('div', { class: 'variants' }, h('h4', null, 'Community variants'), variants.map(r => entry(l, r))))));
+
+  const entry = (l, r) => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
       h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.disabled = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
         r.id === l.currentId && !(l.conflict && l.headIds.includes(r.id)) && h('span', { class: 'tag current' }, 'Current'), l.conflict && l.headIds.includes(r.id) && h('span', { class: 'tag bad' }, 'Choose'), origin(r), trustBadge(trust[r.id].state)),
-        h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, community(r), r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id]), rating(r, ratings[r.id])),
+        h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id]), rating(r, ratings[r.id])),
       h('div', { class: 'acts' }, edits && l.conflict && l.headIds.includes(r.id) && button('Keep this one', async () => { await api('POST', `/revisions/${r.id}/resolve`, {}); refresh(); }, { kind: 'primary' }),
         r.isText && button('View', () => navigate(`device/${id}?view=${r.id}`), { kind: 'plain' }), edits && r.isText && button('Edit', () => navigate(`device/${id}?view=${r.id}&edit=1`), { kind: 'plain' }),
         edits && button('Source', async () => { if (await setTrust({ revisionIds: [r.id] }, trust[r.id].state, trust[r.id].note)) refresh(); }, { kind: 'plain', title: 'Say where this file comes from' }), edits && button('Fits', async () => { if (await setCompatibility(r, trust[r.id])) refresh(); }, { kind: 'plain', title: 'Enter the bus revision and firmware that this file is for' }),
         button('Download', () => downloadRevision(r, detail), { kind: 'plain' }), projects && button('Add to project', () => addToProject({ revisionIds: [r.id] }), { kind: 'plain' }),
-        edits && r.id !== l.currentId && !l.conflict && button('Restore', async () => { await api('POST', `/revisions/${r.id}/restore`); toast('Restored as the current revision.'); refresh(); }, { kind: 'plain' }),
-        edits && iconButton('Delete this revision', 'trash', async () => { if (await confirm('Delete this revision?', `${r.fileName} from ${date(r.createdAt)} will leave the history. You can restore it from the recycle bin.`, 'Delete')) { await api('DELETE', '/revisions/' + r.id); refresh(); } })))));
+        edits && r.origin === 'modified' && !l.endIds.includes(r.id) && !l.conflict && button('Restore', async () => { await api('POST', `/revisions/${r.id}/restore`); toast('Restored as the latest variant of its version.'); refresh(); }, { kind: 'plain' }),
+        edits && iconButton('Delete this revision', 'trash', async () => { if (await confirm('Delete this revision?', `${r.fileName} from ${date(r.createdAt)} will leave the history. You can restore it from the recycle bin.`, 'Delete')) { await api('DELETE', '/revisions/' + r.id); refresh(); } })));
 
   function uploadRevision(l) {
     const input = fileInput(false, async ([file]) => {
@@ -101,6 +104,16 @@ function highlight(line, xml) {
   return [key ? [h('span', { class: 'c-key' }, key[1]), strings(key[2])] : strings(m[1]), m[2] && h('span', { class: 'c-com' }, m[2])];
 }
 
+/** The server sorts the revisions of a line by the vendor's version, each with the vendor's own file first. */
+function versions(line) {
+  const found = new Map();
+  for (const r of line.revisions) {
+    if (!found.has(r.sourceVersion)) found.set(r.sourceVersion, { source: r.sourceVersion, files: [], edits: [] });
+    found.get(r.sourceVersion)[r.origin === 'modified' ? 'edits' : 'files'].push(r);
+  }
+  return [...found.values()];
+}
+
 async function fileView(d, lines, params) {
   const { revision: r, text } = await get(`/revisions/${params.get('view')}/text`);
   const line = lines.find(l => l.revisions.some(x => x.id === r.id));
@@ -111,18 +124,18 @@ async function fileView(d, lines, params) {
     const first = editor.value;
     const notes = field('What did you change?', 'notes', '', { required: true });
     const number = communityChoice(line, r.sourceVersion);
-    const current = line?.revisions.find(x => x.id === line.currentId);
+    // The latest edits of the same version, if this is another one. In a conflict, none of them comes after the others.
+    const latest = !line || line.conflict || line.endIds.includes(r.id) ? [] : line.revisions.filter(x => x.sourceVersion === r.sourceVersion && line.endIds.includes(x.id));
     const leave = e => { if (editor.value !== first) e.preventDefault(); };
     addEventListener('beforeunload', leave); addEventListener('hashchange', () => removeEventListener('beforeunload', leave), { once: true });
     editor.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); editor.setRangeText('\t', editor.selectionStart, editor.selectionEnd, 'end'); } });
     return h('div', { class: 'page' }, head(button('Cancel', async () => { if (editor.value === first || await confirm('Leave without saving?', 'Your changes to this file will be lost.', 'Leave')) navigate(back); }),
       button('Save as new revision', async () => {
-        const saved = await api('POST', `/revisions/${r.id}/edit`, { text: editor.value, notes: notes.querySelector('input').value, major: number?.querySelector('select').value === 'true' });
+        const saved = await api('POST', `/revisions/${r.id}/edit`, { text: editor.value, notes: notes.querySelector('input').value, major: number?.querySelector('select').value === 'true', seen: latest.map(x => x.id) });
         if (saved.warning && saved.warning !== r.warning) toast('Saved, but check the file. ' + saved.warning, true); else toast(`Saved as community v${saved.communityVersion} from ${saved.communityBase}.`);
         navigate(back);
       }, { kind: 'primary' })),
-      line && !line.endIds.includes(r.id) ? h('div', { class: 'note warning' }, 'There is a newer edit of this version. Saving this one next to it creates a conflict to resolve.')
-        : current && current.sourceVersion !== r.sourceVersion && h('div', { class: 'note' }, `Your edit will belong to ${r.sourceVersion}. The current file, from ${current.sourceVersion}, stays the same.`), notes, number, editor);
+      latest.length > 0 && h('div', { class: 'note warning' }, `${community(latest[0])} is the latest variant of this version. What you save comes after it, but has its changes only if this file has them.`), notes, number, editor);
   }
   const xml = text.trimStart().startsWith('<'), all = text.split('\n');
   if (all.at(-1) === '') all.pop();

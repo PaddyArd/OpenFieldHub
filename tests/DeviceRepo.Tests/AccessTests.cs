@@ -384,7 +384,9 @@ public sealed class AccessTests : IDisposable
         // A changed text is a new file. Going back to the earlier one is not.
         var first = Library.GetDevice(files![0].DeviceId).Lines[0].CurrentId;
         (await ann.PostAsJsonAsync($"/api/revisions/{first}/edit", new { text = Library.GetText(Library.GetRevision(first)).Text + "; x", notes = "x" })).EnsureSuccessStatusCode();
-        (await ann.PostAsync($"/api/revisions/{first}/restore", null)).EnsureSuccessStatusCode();
+        var one = Library.GetDevice(files[0].DeviceId).Lines[0].EndIds[0];
+        Library.SaveText(one, Library.GetText(Library.GetRevision(one)).Text + "; y", "y", "ann");
+        (await ann.PostAsync($"/api/revisions/{one}/restore", null)).EnsureSuccessStatusCode();
         Assert.Equal((5, "added", 1), (Trail().Count, Trail()[0].Action, Trail()[0].Files));
 
         // What comes back from the recycle bin by adding it again is part of the entry.
@@ -445,7 +447,7 @@ public sealed class AccessTests : IDisposable
         app.AddRevisionsToProject(shared, [app.Import([new(Device(401).Item1, Device(401).Item2)], new())[0].RevisionId!], As("ann")); app.SaveVersion(shared, false, "With 401", As("ann"));
         await client.SyncAsync(app);
         Assert.Equal((7, "added", "saved"), (Trail().Count, Trail()[..2].Min(e => e.Action), Trail()[..2].Max(e => e.Action)));
-        app.ChangeProject(secret, new() { Access = "view" }, As("ann")); app.Restore(app.SaveText(late, "#Profibus_DP\r\n; new", "x", "ann").ParentId!, "ann");
+        app.ChangeProject(secret, new() { Access = "view" }, As("ann")); app.SaveText(late, "#Profibus_DP\r\n; new", "x", "ann");
         await client.SyncAsync(app); await client.SyncAsync(app);
         Assert.Equal(9, Trail().Count);
         Assert.Equal([("ann", "added", 1), ("ann", "made public", 0)], Trail()[..2].OrderBy(e => e.Action).Select(e => (e.User, e.Action, e.Files)));

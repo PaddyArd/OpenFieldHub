@@ -120,6 +120,16 @@ export const field = (label, name, value = '', props = {}) => h('label', { class
 export const select = (label, name, options, value, props = {}) => h('label', { class: 'field' }, h('span', null, label),
   h('select', { name, ...props }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
 
+export const vendorVersion = source => !source ? 'Unknown vendor version' : source.startsWith('file of ') ? 'Vendor ' + source : 'Vendor version ' + source;
+/** Lets someone take another version than the current file of each line. Lines with only one file need no choice. */
+export const versionChoices = lines => lines.filter(l => l.revisions.length > 1).map(l => {
+  const label = r => r.origin === 'modified' ? (community(r) ?? 'Edited, from ' + (r.communityBase ?? 'an unknown version')) : vendorVersion(r.sourceVersion);
+  const labels = l.revisions.map(label);
+  return select(['Version', l.variant, language(l.language)].filter(Boolean).join(', '), 'version', l.revisions.map((r, i) => [r.id, labels[i] + (labels.filter(x => x === labels[i]).length > 1 ? `, added ${date(r.createdAt)}` : '') + (r.id === l.currentId ? ' (current)' : '')]), l.currentId);
+});
+/** The files that someone took in the form: the chosen ones, and the current file where there was no choice. */
+export const chosenVersions = (lines, form) => [...lines.filter(l => l.revisions.length === 1).map(l => l.currentId), ...[...form.querySelectorAll('[name=version]')].map(s => s.value)];
+
 export async function api(method, url, body, batch) {
   const options = { method, headers: { 'X-DeviceRepo': '1' } };
   if (batch) options.headers['X-DeviceRepo-Batch'] = batch;

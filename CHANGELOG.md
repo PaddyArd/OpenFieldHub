@@ -13,11 +13,16 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 ### Added
 
 - **Edited files have a version number of their own.** It stands beside the vendor's and says which version of the vendor's file was edited, for example "Community v1.0 from V2.3". The next edits are v1.1, v1.2 and so on. Choose **Major change** when you save to go to v2.0. Edits of another version of the vendor's file, newer or older, start at v1.0 again. Files that were edited before get their numbers with the update. `contents.csv` in an export has the new columns **Community version** and **Edited from** at the end.
+- **Choose the version when you export a device or add it to a project.** Every vendor version and community variant is on offer, and the latest version of the vendor is chosen at first.
 - **Demo server.** With `SERVER_MODE=demo`, anyone can try the web page without an account, with devices that are made up. Each visitor changes a copy of their own, which nobody else sees and which is deleted after two hours. A copy can only grow so far, and a server that runs low on memory stays open for looking around. A demo takes no uploads. `docker-compose.demo.yml` runs one beside your real server, and the server guide has the steps under *Run a demo*.
 
 ### Changed
 
-- **Edits of different versions of the vendor's file are no conflict any more.** An edit of V2.3 stays beside V2.4 and its edits. The version that was added last stays the current file, until someone chooses **Restore** beside another one. Two edits of the same version still are a conflict. Apps of earlier versions go on showing both as one.
+- **The current file is the vendor's latest version.** An edited file used to take its place, and now stands below it as a community variant. The highest version counts and not the one that was added last, so an old file that you add later changes nothing. Exports and the mirror therefore have the vendor's file where they had an edited one before. Projects keep the files they have. Apps of earlier versions go on with the old rule, so update them too.
+- **The page of a device is grouped by the vendor's version**, with the community variants below each. Edits of different versions are no conflict any more. Two edits of the same version, made without knowing of each other, still are.
+- **Restore** is only for edited files. It makes an earlier edit the latest community variant of its version.
+- **Edited here** in the filter finds every device that has an edited file, not only those where it is the current one.
+- A copy from a catalogue has the latest community variant too, beside the vendor's file.
 - The program's repository is now `TheLooneyLab/OpenFieldHub` on GitHub. Servers of version 3.0 and later find new versions there without a change, because GitHub leads them on from the old address.
 
 ### Fixed
