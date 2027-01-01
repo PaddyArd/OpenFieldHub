@@ -1,4 +1,4 @@
-import { h, versionChoices, chosenVersions, supporting, check, icon, button, iconButton, get, api, dialog, confirm, field, select, date, size, plural, deviceName, community, block, toast, fileInput, files, download, pill } from './ui.js';
+import { h, versionTree, tickedVersions, supporting, check, icon, button, iconButton, get, api, dialog, confirm, field, select, date, size, plural, deviceName, community, block, toast, fileInput, files, download, pill } from './ui.js';
 import { navigate, refresh, state } from './main.js';
 import { versionPanel, saveVersion, askToDelete, requestNotes } from './versions.js';
 import { firmwareTag, trustBadge, trustLabel } from './trust.js';
@@ -47,13 +47,13 @@ export async function addToProject(what) {
   const list = (await get('/projects')).filter(p => p.canEdit);
   const order = l => l.language === 'default' ? 0 : l.language === 'en' ? 1 : 2;
   // Like the server, one file of each variant: the one without a language, or else the English one.
-  const lines = what.deviceIds?.length !== 1 ? [] : Object.values(Object.groupBy((await get('/devices/' + what.deviceIds[0])).lines, l => l.variant.toLowerCase())).map(g => g.sort((a, b) => order(a) - order(b))[0]);
-  const choices = versionChoices(lines);
+  const lines = what.deviceIds?.length !== 1 ? [] : (await get('/devices/' + what.deviceIds[0])).lines;
+  const tree = versionTree(lines, Object.values(Object.groupBy(lines, l => l.variant.toLowerCase())).map(g => g.sort((a, b) => order(a) - order(b))[0].currentId));
   let id = list[0]?.project.id;
-  if (!list.length && !choices.length) id = (await create())?.id;
+  if (!list.length && !tree) id = (await create())?.id;
   else {
-    const v = await dialog({ title: 'Add to project', action: 'Add', body: [select('Project', 'id', [...list.map(({ project: p }) => [p.id, [p.name, p.number].filter(Boolean).join(', ')]), ['new', 'New project…']], id ?? 'new'), choices, what.deviceIds && h('p', { class: 'muted small' }, choices.length ? 'The file stays the same until you update it in the project.' : 'The latest vendor version of each device is added, and stays the same until you update it in the project. To choose another version, open the device.')],
-      submit: async (x, form) => { if (choices.length) what = { revisionIds: chosenVersions(lines, form) }; return x.id; } });
+    const v = await dialog({ title: 'Add to project', action: 'Add', body: [select('Project', 'id', [...list.map(({ project: p }) => [p.id, [p.name, p.number].filter(Boolean).join(', ')]), ['new', 'New project…']], id ?? 'new'), tree, what.deviceIds && h('p', { class: 'muted small' }, tree ? 'The files stay the same until you update them in the project.' : 'The latest vendor version of each device is added, and stays the same until you update it in the project. To choose another version, open the device.')],
+      submit: async (x, form) => { if (tree) what = { revisionIds: tickedVersions(form) }; return x.id; } });
     if (!v) return;
     id = v === 'new' ? (await create())?.id : v;
   }

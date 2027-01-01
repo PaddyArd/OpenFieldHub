@@ -121,14 +121,38 @@ export const select = (label, name, options, value, props = {}) => h('label', { 
   h('select', { name, ...props }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
 
 export const vendorVersion = source => !source ? 'Unknown vendor version' : source.startsWith('file of ') ? 'Vendor ' + source : 'Vendor version ' + source;
-/** Lets someone take another version than the current file of each line. Lines with only one file need no choice. */
-export const versionChoices = lines => lines.filter(l => l.revisions.length > 1).map(l => {
-  const label = r => r.origin === 'modified' ? (community(r) ?? 'Edited, from ' + (r.communityBase ?? 'an unknown version')) : vendorVersion(r.sourceVersion);
-  const labels = l.revisions.map(label);
-  return select(['Version', l.variant, language(l.language)].filter(Boolean).join(', '), 'version', l.revisions.map((r, i) => [r.id, labels[i] + (labels.filter(x => x === labels[i]).length > 1 ? `, added ${date(r.createdAt)}` : '') + (r.id === l.currentId ? ' (current)' : '')]), l.currentId);
-});
-/** The files that someone took in the form: the chosen ones, and the current file where there was no choice. */
-export const chosenVersions = (lines, form) => [...lines.filter(l => l.revisions.length === 1).map(l => l.currentId), ...[...form.querySelectorAll('[name=version]')].map(s => s.value)];
+/**
+ * Ticks for the versions of a device: the vendor's versions, with the community variants below each. Ticking a version ticks all below it.
+ * Null if there is only one file, because then there is nothing to choose.
+ */
+export function versionTree(lines, ticked) {
+  const count = lines.flatMap(l => l.revisions).length;
+  if (count < 2) return null;
+  const leaf = (r, label, current) => h('div', { class: 'node' }, h('span', { class: 'fold' }), h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'version', value: r.id, checked: ticked.includes(r.id) }),
+    h('span', null, label, current && h('span', { class: 'tag current' }, 'Current'), r.notes && h('span', { class: 'muted small' }, r.notes.split('\n')[0]))));
+  const branch = (label, kids, open) => {
+    const below = h('div', { class: 'kids', hidden: !open }, kids);
+    const fold = h('button', { type: 'button', class: 'plain fold', 'aria-expanded': String(open), 'aria-label': 'Show or hide what is below ' + label, onclick: () => { below.hidden = !below.hidden; fold.setAttribute('aria-expanded', String(!below.hidden)); } }, icon('open'));
+    return h('div', null, h('div', { class: 'node' }, fold, h('label', { class: 'check' }, h('input', { type: 'checkbox', class: 'branch' }), h('span', null, label))), below);
+  };
+  const versions = l => [...Map.groupBy(l.revisions, r => r.sourceVersion)].map(([source, all]) => {
+    const edited = r => r.origin === 'modified';
+    if (all.length === 1 && !edited(all[0])) return leaf(all[0], vendorVersion(source), all[0].id === l.currentId);
+    const name = r => edited(r) ? (r.communityVersion ? 'Community v' + r.communityVersion : 'Edited') : 'Vendor file';
+    return branch(vendorVersion(source), all.map(r => leaf(r, name(r) + (all.filter(x => name(x) === name(r)).length > 1 ? `, added ${date(r.createdAt)}` : ''), r.id === l.currentId)), count <= 12 || all.some(r => ticked.includes(r.id)));
+  });
+  const tree = h('div', { class: 'tree', role: 'group', 'aria-label': 'Versions' }, branch('All versions', lines.length === 1 ? versions(lines[0]) : lines.map(l => branch([l.variant, language(l.language)].filter(Boolean).join(', '), versions(l), true)), true));
+  const below = box => [...box.closest('.node').nextSibling.querySelectorAll('[name=version]')];
+  const show = () => tree.querySelectorAll('.branch').forEach(box => { const on = below(box).filter(x => x.checked).length; box.checked = on === below(box).length; box.indeterminate = on > 0 && !box.checked; });
+  tree.addEventListener('change', e => { if (e.target.matches('.branch')) below(e.target).forEach(x => { x.checked = e.target.checked; }); show(); });
+  show();
+  return h('div', { class: 'field' }, h('span', { class: 'muted small' }, 'Versions'), tree);
+}
+export function tickedVersions(form) {
+  const all = [...form.querySelectorAll('[name=version]:checked')].map(x => x.value);
+  if (!all.length) throw new Error('Tick at least one version.');
+  return all;
+}
 
 export async function api(method, url, body, batch) {
   const options = { method, headers: { 'X-DeviceRepo': '1' } };
