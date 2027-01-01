@@ -303,6 +303,19 @@ internal static class Ui
     };
     public static TextBox Password() => new() { PasswordChar = '•', MinHeight = 31 };
 
+    /// <summary>The number of an edited file, beside the one of its vendor.</summary>
+    public static string? Community(Revision r) => r.CommunityVersion is { } number ? "Community v" + number : null;
+
+    /// <summary>Asks whether an edit is a minor or a major change. The first edit of a file is always 1.0, so there is nothing to ask.</summary>
+    public static (Control? Field, Func<bool> IsMajor) CommunityChoice(RevisionLine line)
+    {
+        var numbered = line.Revisions.Where(r => r.CommunityMajor > 0).ToList();
+        if (numbered.Count == 0) return (null, () => false);
+        var last = numbered.MaxBy(r => (r.CommunityMajor, r.CommunityMinor))!;
+        var choice = Choice([(false, $"Minor change, v{last.CommunityMajor}.{last.CommunityMinor + 1}"), (true, $"Major change, v{last.CommunityMajor + 1}.0")], false);
+        return (Field("Community version", choice), () => (bool)Chosen(choice)!);
+    }
+
     public static ComboBox Choice<T>(IEnumerable<(T Value, string Label)> options, T? selected, Action<T>? changed = null)
     {
         var list = options.ToList();

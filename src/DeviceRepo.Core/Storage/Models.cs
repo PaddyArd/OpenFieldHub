@@ -46,6 +46,10 @@ public sealed record Revision
     public List<string> MergedIds { get; init; } = [];
     public string? Model { get; init; }
     public string? VendorRevision { get; init; }
+    /// <summary>The number that an edited file gets here, beside the vendor's own. Zero for files as supplied.</summary>
+    public int CommunityMajor { get; init; }
+    public int CommunityMinor { get; init; }
+    public string? CommunityVersion => CommunityMajor > 0 ? $"{CommunityMajor}.{CommunityMinor}" : null;
     public string? FileDate { get; init; }
     /// <summary>An older vendor release that was added after a newer one, so it never becomes the current file.</summary>
     public bool Historical { get; init; }
@@ -146,6 +150,10 @@ public sealed record ImportOptions
     public string? Ident { get; init; }
     public string? VendorRevision { get; init; }
     public bool Modified { get; init; }
+    /// <summary>For a modified file: whether its community number goes up by a major one.</summary>
+    public bool Major { get; init; }
+    /// <summary>For a modified file that has a community number elsewhere. It keeps that one if it is free here.</summary>
+    public (int Major, int Minor)? Community { get; init; }
     /// <summary>Whether a file may bring back a device or a revision that was deleted. On a server only administrators may, apart from what the author deleted.</summary>
     public bool MayPutBack { get; init; } = true;
 }

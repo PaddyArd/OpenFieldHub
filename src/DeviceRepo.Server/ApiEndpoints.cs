@@ -11,7 +11,7 @@ namespace DeviceRepo.Server;
 public sealed record PasswordChange(string? Current, string? New);
 public sealed record NewUser(string? UserName, string? Password, bool IsAdmin, bool? SamePerson = null);
 public sealed record UserChange(bool? IsAdmin, bool? Disabled, string? Password);
-public sealed record TextEdit(string? Text, string? Notes);
+public sealed record TextEdit(string? Text, string? Notes, bool Major = false);
 public sealed record NoteBody(string? Notes);
 public sealed record FirmwareBody(string? Installed);
 public sealed record WebLink(string? Url, string? Caption);
@@ -127,7 +127,7 @@ internal static class ApiEndpoints
             return repo.Import(await ReadFiles(form.Files), new ImportOptions
             {
                 Author = http.User().UserName, Notes = form["notes"], DeviceId = Value(form, "deviceId"), Variant = Value(form, "variant"), Vendor = Value(form, "vendor"),
-                Model = Value(form, "model"), Ident = Value(form, "ident"), Modified = form["modified"] == "true", MayPutBack = http.User().IsAdmin,
+                Model = Value(form, "model"), Ident = Value(form, "ident"), Modified = form["modified"] == "true", Major = form["major"] == "true", MayPutBack = http.User().IsAdmin,
             });
         }).InCatalogue(Level.Administrator);
 
@@ -152,7 +152,7 @@ internal static class ApiEndpoints
         }).ForVisitors().InDemo();
         api.MapPost("/revisions/{id}/export", (string id, FileExport body, HttpContext http, Repository repo) =>
             ZipFile(http, Path.GetFileNameWithoutExtension(Shown(id, http, repo).FileName) + ".zip", file => repo.ExportFile(id, [.. (body.AttachmentIds ?? []).Where(a => !http.IsVisitor() || !Identity.IsNotes(a))], file))).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);
-        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
+        api.MapPost("/revisions/{id}/edit", (string id, TextEdit body, HttpContext http, Repository repo) => repo.SaveText(id, body.Text ?? "", body.Notes, http.User().UserName, body.Major)).InCatalogue(Level.Administrator).InDemo();
         api.MapPost("/revisions/{id}/restore", (string id, HttpContext http, Repository repo) => repo.Restore(id, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
         api.MapPost("/revisions/{id}/resolve", (string id, NoteBody body, HttpContext http, Repository repo) => repo.ResolveConflict(id, body.Notes, http.User().UserName)).InCatalogue(Level.Administrator).InDemo();
         api.MapDelete("/revisions/{id}", (string id, HttpContext http, Repository repo) => { repo.DeleteRevision(id, http.User().UserName); return Results.NoContent(); }).InCatalogue(Level.Administrator).InDemo();

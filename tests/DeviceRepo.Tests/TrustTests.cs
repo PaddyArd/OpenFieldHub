@@ -102,9 +102,10 @@ public sealed class TrustTests : IDisposable
         using var archive = new System.IO.Compression.ZipArchive(zip);
         using var reader = new StreamReader(archive.GetEntry("contents.csv")!.Open());
         var lines = reader.ReadToEnd().Split("\r\n");
-        Assert.EndsWith("Source,Signature,Bus revision,Firmware", lines[0]);
+        Assert.EndsWith("Source,Signature,Bus revision,Firmware,Community version", lines[0]);
         Assert.Contains(lines, l => l.Contains("Vendor, Unsigned")); Assert.Contains(lines, l => l.Contains("Community Draft"));
         Assert.Contains(lines, l => l.Contains("CIP, common spec (typed in)"));
+        Assert.Contains(lines, l => l.Contains("Community Draft") && l.EndsWith(",1.0"));
     }
 
     [Fact]
@@ -218,7 +219,7 @@ public sealed class TrustTests : IDisposable
         using (var db = new SqliteConnection($"Data Source={Path.Combine(_folder["old"], "library.db")};Pooling=False"))
         {
             db.Open(); using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE project_items DROP COLUMN installed; ALTER TABLE project_version_files DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 4"; c.ExecuteNonQuery();
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE project_items DROP COLUMN installed; ALTER TABLE project_version_files DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 4"; c.ExecuteNonQuery();
         }
         using var repo = new Repository(_folder["old"], false);
         Assert.Equal((TrustStates.Unverified, TrustStates.Draft), (Current(repo, plain).State, Current(repo, edited).State));

@@ -116,7 +116,7 @@ internal sealed class ProjectView : UserControl, IRefreshable
         name.HorizontalAlignment = HorizontalAlignment.Left;
         if (name is Button { Content: TextBlock label }) label.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var facts = Wrap(Text(f.Item.FileName, "mono"), f.Device is null ? null : Pill(f.Device.Format), f.Revision?.Origin == Origins.Modified ? Tag("Edited") : null, f.Trust is null ? null : TrustTag(f.Trust.State),
-            Text(f.Revision is null ? Size(f.Item.Size) : Join(", ", f.Revision.VendorRevision, Date(f.Revision.CreatedAt)), "muted small"), FirmwareTag(f));
+            Text(f.Revision is null ? Size(f.Item.Size) : Join(", ", f.Revision.VendorRevision, Community(f.Revision), Date(f.Revision.CreatedAt)), "muted small"), FirmwareTag(f));
         var main = Head(Lead(tick, Col(2, name, facts, f.Item.Note is null ? null : Text(f.Item.Note, "small", true))),
             f.Newer is null ? null : Ui.Button("What changed", () => _main.ShowCompare(f.Item.RevisionId!, f.Newer.Id), "compare"), f.Newer is null || !canEdit ? null : Ui.Button("Update", () => { Repo.UpdateProjectFiles(_id, [f.Item.Id], Viewer); Refresh(); }, "sync"),
             canEdit && f.Device is not null ? Ui.Button("Firmware", () => EditFirmware(f), "fits", "plain", "Enter the firmware that is in the device") : null, canEdit ? Ui.Button("Note", () => EditNote(f), "edit", "plain") : null, Ui.Button(null, async () => { await _main.State.FetchAsync([f.Item.Sha256]); await SaveAs(this, f.Item.FileName, s => s.Write(Repo.GetProjectFile(_id, f.Item.Id, Viewer).Content)); }, "export", "plain", "Save " + f.Item.FileName));

@@ -237,7 +237,7 @@ public sealed partial class Repository
         var detail = versionId is null ? GetProject(id, viewer) : GetVersion(id, versionId, viewer);
         if (detail.Files.Count == 0) throw new DeviceRepoException(versionId is null ? "This project has no files yet." : "This version has no files.");
         var package = new Package(output);
-        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Note,SHA-256,Source,Signature,Bus revision,Firmware,Installed firmware,Firmware check\r\n");
+        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Note,SHA-256,Source,Signature,Bus revision,Firmware,Installed firmware,Firmware check,Community version\r\n");
         var files = new List<ManifestFile>();
         var done = new HashSet<string>();
         foreach (var file in detail.Files)
@@ -248,7 +248,7 @@ public sealed partial class Repository
             List<ManifestSupporting>? supporting = device is null || !done.Add(device.Id) ? null
                 : [.. AddSupporting(package, folder, Chosen(GetDevice(device.Id), pictures, documents)).Select(s => new ManifestSupporting(s.Path, s.Attachment.FileName, s.Attachment.Sha256!, s.Attachment.Kind, s.Attachment.Caption))];
             files.Add(new ManifestFile(path, item.FileName, item.Sha256, revision is not null, device?.Vendor, device?.Model, device?.Ident, device?.Format, revision?.VendorRevision, item.Note, supporting is { Count: > 0 } ? supporting : null, Blank(item.Installed)));
-            list.AppendJoin(',', ((string?[])[path, device?.Format, device?.Vendor, revision?.Model ?? device?.Model, device?.Ident, revision?.VendorRevision, revision?.Language, revision?.Origin, item.Note, item.Sha256, .. TrustCells(file.Trust), Blank(item.Installed), file.Firmware is { } fit ? FirmwareStates.Label(fit.State) : null]).Select(Csv)).Append("\r\n");
+            list.AppendJoin(',', ((string?[])[path, device?.Format, device?.Vendor, revision?.Model ?? device?.Model, device?.Ident, revision?.VendorRevision, revision?.Language, revision?.Origin, item.Note, item.Sha256, .. TrustCells(file.Trust), Blank(item.Installed), file.Firmware is { } fit ? FirmwareStates.Label(fit.State) : null, revision?.CommunityVersion]).Select(Csv)).Append("\r\n");
         }
         var p = detail.Project;
         package.Add("", "contents.csv", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(list.ToString())], DateTimeOffset.UtcNow);

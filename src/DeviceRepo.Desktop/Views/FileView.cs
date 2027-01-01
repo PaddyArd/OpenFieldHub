@@ -30,17 +30,18 @@ internal sealed class FileView : UserControl
         var search = SearchPanel.Install(editor);
 
         var notes = Input(hint: "What did you change?");
+        var (number, major) = CommunityChoice(line);
         async Task Leave() { if (!edit || !editor.IsModified || await Dialogs.Confirm(this, "Leave without saving?", "Your changes to this file will be lost.", "Leave")) main.GoBack(); }
         var title = Lead(Ui.Button(null, Leave, "back", "plain", "Back"), Col(0, Text(r.FileName, "mono"), Text($"{Name(detail.Device)}, {Date(r.CreatedAt)}", "muted small")));
         Control head = edit
             ? Head(title, Ui.Button("Cancel", Leave), Ui.Button("Save as new revision", () =>
             {
-                var saved = repo.SaveText(r.Id, editor.Text, notes.Text, main.State.Author);
-                main.Toast(saved.Warning is not null && saved.Warning != r.Warning ? "Saved, but check the file. " + saved.Warning : "Saved as a new revision.", saved.Warning is not null && saved.Warning != r.Warning);
+                var saved = repo.SaveText(r.Id, editor.Text, notes.Text, main.State.Author, major());
+                main.Toast(saved.Warning is not null && saved.Warning != r.Warning ? "Saved, but check the file. " + saved.Warning : $"Saved as community v{saved.CommunityVersion}.", saved.Warning is not null && saved.Warning != r.Warning);
                 main.GoBack();
             }, null, "primary"))
             : Head(title, Ui.Button("Find", () => { search.Open(); search.Focus(); }, "search", tip: "Ctrl+F"), Ui.Button("Save as", () => Dialogs.SaveRevision(main, r), "export"), Ui.Button("Edit", () => main.Replace("browse", () => new FileView(main, revisionId, true)), "edit"));
-        var top = Col(10, head, edit && line.CurrentId != r.Id ? Note("warning", "This is not the current revision. Saving it next to newer changes creates a conflict to resolve.") : null, edit ? Field("What did you change?", notes) : null);
+        var top = Col(10, head, edit && line.CurrentId != r.Id ? Note("warning", "This is not the current revision. Saving it next to newer changes creates a conflict to resolve.") : null, edit ? Field("What did you change?", notes) : null, edit ? number : null);
         top.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(top, Dock.Top);
         var frame = new Border { Classes = { "panel" }, Child = editor, ClipToBounds = true };

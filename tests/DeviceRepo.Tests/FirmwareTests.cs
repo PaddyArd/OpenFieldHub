@@ -76,7 +76,7 @@ public sealed class FirmwareTests : IDisposable
         using (var reader = new StreamReader(package.GetEntry("contents.csv")!.Open(), Encoding.UTF8))
         {
             var lines = reader.ReadToEnd().Split("\r\n");
-            Assert.EndsWith("Installed firmware,Firmware check", lines[0]); Assert.EndsWith(",V3.5,does not fit", lines[1]);
+            Assert.EndsWith("Installed firmware,Firmware check,Community version", lines[0]); Assert.EndsWith(",V3.5,does not fit,", lines[1]);
         }
         Assert.Equal("V3.5", File(repo.ImportProject(zip.ToArray(), _ann).Id).Item.Installed);
 

@@ -262,9 +262,22 @@ To change the title of a link, add the same address again with the new title. Se
 
 ![Editing a file](images/app-edit.png)
 
-Change the text, say what you changed, and choose **Save as new revision**. The vendor's file stays in the history, and yours is marked **Edited**. If the changed file can no longer be read, it is saved and you get a warning.
+Change the text, say what you changed, and choose **Save as new revision**. The vendor's file stays in the history, and yours is marked **Edited** and gets a [community version](#community-versions). If the changed file can no longer be read, it is saved and you get a warning.
 
 The character set of the file is kept. A changed GSDML or IODD file may be refused by engineering tools that check the vendor's checksum.
+
+## Community versions
+
+An edited file has a version number of its own beside the vendor's, for example **Revision V2.3 · Community v1.0**. The vendor's number is read from the file and only changes if you change it in the text.
+
+- The first edit of a file is v1.0. Each later one raises the number after the point: v1.1, v1.2 and so on.
+- For a larger change, choose **Major change** under **Community version** before you save. After v1.2 that gives v2.0. The choice is there from the second edit on.
+- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**.
+- Each variant and language counts by itself. The count goes on when a newer file of the vendor arrives, and the number of a deleted edit is not used again.
+- **Restore** brings an earlier edit back with the number that it had.
+- If two people edit the same file offline, the server may give the edit that arrives later the next free number.
+
+Files that were edited before version numbers came got theirs in the order of their dates.
 
 # Compare files
 

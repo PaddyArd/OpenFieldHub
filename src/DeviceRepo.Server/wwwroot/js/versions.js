@@ -1,4 +1,4 @@
-import { h, supporting, check, button, iconButton, get, api, dialog, confirm, field, select, date, plural, deviceName, block, toast, download } from './ui.js';
+import { h, supporting, check, button, iconButton, get, api, dialog, confirm, field, select, date, plural, deviceName, community, block, toast, download } from './ui.js';
 import { navigate, refresh, state, lookForRequests } from './main.js';
 import { firmwareTag } from './trust.js';
 
@@ -24,7 +24,7 @@ export function versionPanel(detail, versions) {
     v.comment && h('p', { class: 'pre' }, v.comment),
     block([['Name', d.project.name], ['Project number', d.project.number, 'mono'], ['Customer', d.project.customer], ['Site', d.project.site], ['Process / plant area', d.project.area], ['PLC name / ID', d.project.plc], ['Saved', [date(v.createdAt), v.createdBy].filter(Boolean).join(', '), 'wide'], d.project.description && ['Description', h('span', { class: 'pre' }, d.project.description), 'wide']], 'three'),
     v.changes.length > 0 && h('div', { class: 'note' }, h('strong', null, 'Changed since the version before'), changes(v.changes, 50)),
-    h('div', { class: 'list panel' }, d.files.length ? h('table', null, h('thead', null, h('tr', null, ['Vendor', 'Device', 'File', 'Revision', 'Installed firmware', 'Note'].map(t => h('th', null, t)))), h('tbody', null, d.files.map(f => h('tr', null, h('td', null, f.device?.vendor ?? h('span', { class: 'muted' }, 'Made for this project')), h('td', null, f.device && deviceName(f.device)), h('td', { class: 'mono' }, f.item.fileName), h('td', { class: 'small' }, f.revision?.vendorRevision), h('td', null, firmwareTag(f)), h('td', { class: 'small pre' }, f.item.note))))) : h('div', { class: 'empty' }, 'This version has no files.'))] }); };
+    h('div', { class: 'list panel' }, d.files.length ? h('table', null, h('thead', null, h('tr', null, ['Vendor', 'Device', 'File', 'Revision', 'Installed firmware', 'Note'].map(t => h('th', null, t)))), h('tbody', null, d.files.map(f => h('tr', null, h('td', null, f.device?.vendor ?? h('span', { class: 'muted' }, 'Made for this project')), h('td', null, f.device && deviceName(f.device)), h('td', { class: 'mono' }, f.item.fileName), h('td', { class: 'small' }, [f.revision?.vendorRevision, community(f.revision)].filter(Boolean).join(', ')), h('td', null, firmwareTag(f)), h('td', { class: 'small pre' }, f.item.note))))) : h('div', { class: 'empty' }, 'This version has no files.'))] }); };
   const restore = async v => {
     const done = await dialog({ title: `Restore version ${v.number}?`, action: 'Restore', body: [h('p', null, `The details and files of the project become those of version ${v.number}. Who can use it stays the same, and no version is lost.`),
       !isSaved && check('Save the project as it is now as a version first', 'saveFirst', { checked: true })], submit: x => api('POST', url(v) + '/restore', { saveFirst: !!x.saveFirst }).then(() => true) });

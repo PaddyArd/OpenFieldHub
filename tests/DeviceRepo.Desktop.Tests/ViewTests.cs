@@ -284,6 +284,14 @@ public sealed class ViewTests : IDisposable
         Click("Save as new revision"); await Settle();
         Assert.Equal(2, state.Repository.GetDevice(id).Lines[0].Revisions.Count);
 
+        // The first edit is 1.0. From then on the window asks whether the change is a major one.
+        Click("Edit"); await Settle();
+        window.GetVisualDescendants().OfType<AvaloniaEdit.TextEditor>().Single().AppendText("; more\r\n");
+        window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText == "What did you change?").Text = "More";
+        window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.IsEffectivelyVisible && c.ItemCount == 2).SelectedIndex = 1;
+        Click("Save as new revision"); await Settle();
+        Assert.Equal(["2.0", "1.0", null], state.Repository.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
+
         window.Open("browse"); await Settle();
         window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText!.StartsWith("Vendor, model")).Text = "drive";
         await Task.Delay(300); await Settle();

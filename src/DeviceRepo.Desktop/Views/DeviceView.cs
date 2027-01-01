@@ -82,7 +82,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
             var tick = new CheckBox { Content = Text(r.FileName, "mono", true) };
             tick.IsCheckedChanged += (_, _) => { if (tick.IsChecked == true) _compare.Add(r.Id); else _compare.Remove(r.Id); compare.IsVisible = _compare.Count == 2; };
             ToolTip.SetTip(tick, "Tick two revisions to compare them");
-            var facts = Join("  ·  ", r.VendorRevision is null ? null : "Revision " + r.VendorRevision, r.FileDate, Size(r.Size), Date(r.CreatedAt), r.Author);
+            var facts = Join("  ·  ", r.VendorRevision is null ? null : "Revision " + r.VendorRevision, Community(r), r.FileDate, Size(r.Size), Date(r.CreatedAt), r.Author);
             var text = Col(2, Wrap(tick, isCurrent && !l.Conflict ? Tag("Current", "current") : null, choice ? Tag("Choose", "bad") : null, r.Origin == Origins.Modified ? Tag("Edited") : r.Historical ? Tag("Older release") : null, TrustTag(_trust[r.Id].State), Here(r.Sha256)),
                 Text(facts, "muted small", true), r.Notes is null ? null : Text(r.Notes, wrap: true), r.Warning is null ? null : Text(r.Warning, "muted small", true), TrustDetails(_trust[r.Id]));
             var acts = Head(text,
@@ -246,10 +246,12 @@ internal sealed class DeviceView : UserControl, IRefreshable
         if (await OpenFiles(this, "Add a revision", false) is not [var file]) return;
         var notes = Input(lines: 3);
         var ours = new CheckBox { Content = "This file was changed by us, not released by the vendor" };
-        if (await Dialogs.Form(this, "Add a revision", Col(12, Text(file.Name, "mono"), Field("What changed?", notes), ours), "Add", () =>
+        var (number, major) = CommunityChoice(l);
+        number?.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(CheckBox.IsChecked)) { Source = ours });
+        if (await Dialogs.Form(this, "Add a revision", Col(12, Text(file.Name, "mono"), Field("What changed?", notes), ours, number), "Add", () =>
         {
             if (string.IsNullOrWhiteSpace(notes.Text)) throw new DeviceRepoException("Say what changed in the revision notes.");
-            var result = Repo.Import([file], new ImportOptions { DeviceId = _id, Variant = l.Variant, Notes = notes.Text, Modified = ours.IsChecked == true, Author = _main.State.Author })[0];
+            var result = Repo.Import([file], new ImportOptions { DeviceId = _id, Variant = l.Variant, Notes = notes.Text, Modified = ours.IsChecked == true, Major = major(), Author = _main.State.Author })[0];
             if (result.Status is ImportStatus.Failed or ImportStatus.Duplicate) throw new DeviceRepoException(result.Message!);
         })) Refresh();
     }

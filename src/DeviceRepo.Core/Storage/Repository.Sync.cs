@@ -149,7 +149,7 @@ public sealed partial class Repository
                 if (!Arrived(db, tx, incoming.Sha256, viewer)) { Reject(incoming.Id, $"The contents of '{incoming.FileName}' did not arrive."); return; }
                 // Going back to an earlier revision or settling a conflict makes a revision too, but brings no new file.
                 var isNew = !incoming.Deleted && owner.Format != FormatCodes.LinkTemplate && Scalar(db, tx, "SELECT 1 FROM revisions WHERE device_id = $d AND sha256 = $s LIMIT 1", ("$d", incoming.DeviceId), ("$s", incoming.Sha256)) is null;
-                var arrived = incoming with { FileName = SafeName(incoming.FileName), Author = userName, CreatedAt = NotInFuture(incoming.CreatedAt) };
+                var arrived = WithFreeNumber(db, tx, incoming with { FileName = SafeName(incoming.FileName), Author = userName, CreatedAt = NotInFuture(incoming.CreatedAt) });
                 InsertRevision(db, tx, arrived);
                 // The server looks for itself and does not ask the app.
                 CheckSignature(db, tx, arrived);
@@ -383,6 +383,8 @@ public sealed partial class Repository
         foreach (var mark in batch.Marks.Where(m => !Unsent("marks", m.Id))) SaveMark(db, tx, mark, $"seq = {mark.Seq}, dirty = 0");
         // The server's author and time are the ones to keep for revisions it accepted under the signed-in name.
         foreach (var r in batch.Revisions) Execute(db, tx, "UPDATE revisions SET author = $a, created_at = $c WHERE id = $id", ("$a", r.Author), ("$c", Date(r.CreatedAt)), ("$id", r.Id));
+        // So is its community number. A server from before these numbers sends none, and then the one from here stays.
+        foreach (var r in batch.Revisions.Where(r => r.CommunityMajor > 0)) Execute(db, tx, "UPDATE revisions SET community_major = $a, community_minor = $b WHERE id = $id", ("$a", r.CommunityMajor), ("$b", r.CommunityMinor), ("$id", r.Id));
         foreach (var id in batch.Revisions.Select(r => r.DeviceId).Concat(batch.Pictures.Select(p => p.DeviceId)).Concat(batch.Marks.Select(m => m.DeviceId)).Distinct()) Refresh(db, tx, id);
         if (cursor is not null)
             Execute(db, tx, "INSERT INTO meta VALUES ('sync_cursor', $v) ON CONFLICT (key) DO UPDATE SET value = $v", ("$v", cursor.Value.ToString()));

@@ -261,7 +261,7 @@ internal sealed class BrowseView : UserControl, IRefreshable
         var rows = lines.Select(l =>
         {
             var r = l.Revisions.First(x => x.Id == l.CurrentId);
-            return (Control)Head(Col(0, Text(r.FileName, "mono", true), Text(Join(", ", Language(l.Language), r.VendorRevision, Plural(l.Revisions.Count, "revision")), "muted small", true), TrustTag(detail.Trust[r.Id].State)),
+            return (Control)Head(Col(0, Text(r.FileName, "mono", true), Text(Join(", ", Language(l.Language), r.VendorRevision, Community(r), Plural(l.Revisions.Count, "revision")), "muted small", true), TrustTag(detail.Trust[r.Id].State)),
                 Ui.Button(null, () => Dialogs.SaveRevision(_main, r), "export", "plain", "Save " + r.FileName));
         }).ToArray();
         var column = Col(12, Head(Text(Name(d), "h2", true), Ui.Button(null, () => { _selected = null; _grid.SelectedItem = null; Fit(); }, "close", "plain", "Close")), picture is null ? null : Picture(_main.Pictures, picture, 110),

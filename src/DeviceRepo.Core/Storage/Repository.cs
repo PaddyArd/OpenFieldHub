@@ -10,7 +10,7 @@ namespace DeviceRepo.Core.Storage;
 /// </summary>
 public sealed partial class Repository : IDisposable
 {
-    internal const int SchemaVersion = 6;
+    internal const int SchemaVersion = 7;
     private readonly string _connectionString;
     private readonly bool _isServer;
     private readonly Lock _writeLock = new();
@@ -67,6 +67,7 @@ public sealed partial class Repository : IDisposable
                 file_name TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL, origin TEXT NOT NULL, notes TEXT, author TEXT,
                 created_at TEXT NOT NULL, parent_id TEXT, merged_ids TEXT NOT NULL, model TEXT, vendor_revision TEXT, file_date TEXT,
                 historical INTEGER NOT NULL, is_text INTEGER NOT NULL, warning TEXT, properties TEXT NOT NULL, image_names TEXT NOT NULL,
+                community_major INTEGER NOT NULL DEFAULT 0, community_minor INTEGER NOT NULL DEFAULT 0,
                 deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 0);
             -- Pictures and, with another kind, documents:
             CREATE TABLE pictures (
@@ -112,6 +113,8 @@ public sealed partial class Repository : IDisposable
         if (version < 3) Execute(db, tx, "ALTER TABLE projects ADD COLUMN site TEXT; ALTER TABLE projects ADD COLUMN area TEXT; ALTER TABLE projects ADD COLUMN plc TEXT");
         // 3 to 4: versions of projects.
         if (version < 4) Execute(db, tx, VersionTables);
+        // 6 to 7: community numbers. Before the marks, because that step reads revisions.
+        if (version < 7) AddCommunityNumbers(db, tx);
         if (version < 5) AddMarks(db, tx);
         // 5 to 6: the installed firmware of each file in a project.
         if (version < 6) Execute(db, tx, "ALTER TABLE project_items ADD COLUMN installed TEXT" + (version < 4 ? "" : "; ALTER TABLE project_version_files ADD COLUMN installed TEXT"));
@@ -322,13 +325,14 @@ public sealed partial class Repository : IDisposable
     // ---------------------------------------------------------------- changing
 
     /// <summary>Saves edited text as a new revision based on <paramref name="basedOnId"/>.</summary>
-    public Revision SaveText(string basedOnId, string text, string? notes, string? author)
+    /// <param name="major">Whether the community number goes up by a major one.</param>
+    public Revision SaveText(string basedOnId, string text, string? notes, string? author, bool major = false)
     {
         var original = GetRevision(basedOnId);
-        return SaveEdit(original, TextCodec.Encode(text, GetText(original)), notes, author);
+        return SaveEdit(original, TextCodec.Encode(text, GetText(original)), notes, author, major);
     }
 
-    private Revision SaveEdit(Revision original, byte[] data, string? notes, string? author)
+    private Revision SaveEdit(Revision original, byte[] data, string? notes, string? author, bool major)
     {
         if (string.IsNullOrWhiteSpace(notes)) throw new DeviceRepoException("Say what you changed in the revision notes.");
         if (Identity.Sha256(data) == original.Sha256) throw new DeviceRepoException("Nothing was changed, so there is no new revision to save.");
@@ -341,6 +345,7 @@ public sealed partial class Repository : IDisposable
         };
         Write((db, tx) =>
         {
+            revision = WithNextNumber(db, tx, revision, major);
             InsertRevision(db, tx, revision);
             TouchDevice(db, tx, original.DeviceId, author);
             KeepOwn(db, tx, original.DeviceId);

@@ -6,8 +6,13 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+### Before you update
+
+- Update the server before the apps, so that everyone sees the same community versions. The library is changed at the first start, and earlier versions of the program cannot open it after that. A copy from before is kept as `library-before-upgrade.db`.
+
 ### Added
 
+- **Edited files have a version number of their own.** It stands beside the vendor's, for example "Revision V2.3 · Community v1.0", and the vendor's number stays as the file has it. The first edit is v1.0 and the next ones are v1.1, v1.2 and so on. Choose **Major change** when you save to go to v2.0. Files that were edited before get their numbers with the update. `contents.csv` in an export has the new column **Community version** at the end.
 - **Demo server.** With `SERVER_MODE=demo`, anyone can try the web page without an account, with devices that are made up. Each visitor changes a copy of their own, which nobody else sees and which is deleted after two hours. A copy can only grow so far, and a server that runs low on memory stays open for looking around. A demo takes no uploads. `docker-compose.demo.yml` runs one beside your real server, and the server guide has the steps under *Run a demo*.
 
 ### Changed

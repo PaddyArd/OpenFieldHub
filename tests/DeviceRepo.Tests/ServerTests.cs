@@ -109,6 +109,53 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Edits_made_offline_by_two_people_get_different_community_versions()
+    {
+        var (a, b) = (App("a"), App("b"));
+        var id = a.Import([Samples.GsdFile()], new())[0].DeviceId!;
+        await Sync(a, "ann"); await Sync(b, "bob");
+        var original = b.GetDevice(id).Lines[0].CurrentId;
+        Edit(a, id, "; ann", "ann");
+        var bobs = Edit(b, id, "; bob", "bob"); Edit(b, id, "; more", "bob");
+        var back = b.Restore(bobs, "bob");
+        Assert.Equal(("1.0", "1.0"), (b.GetRevision(bobs).CommunityVersion, back.CommunityVersion));
+        await Sync(a, "ann"); await Sync(b, "bob"); await Sync(a, "ann");
+        foreach (var repo in new[] { a, b, Library })
+        {
+            var all = repo.GetDevice(id).Lines[0].Revisions;
+            Assert.Equal(["1.0"], all.Where(r => r.Author == "ann" && r.Id != original).Select(r => r.CommunityVersion));
+            // The first edit moved up, the one after it too, and what was restored went with its original.
+            Assert.Equal(["1.1", "1.2", "1.1"], all.Where(r => r.Author == "bob").OrderBy(r => r.CreatedAt).Select(r => r.CommunityVersion));
+        }
+    }
+
+    [Fact]
+    public async Task Apps_and_servers_from_before_community_versions_lose_no_numbers()
+    {
+        using var older = new Repository(_folder["older"], true);
+        var id = older.Import([Samples.GsdFile()], new())[0].DeviceId!;
+        Edit(older, id, "; x", "ann");
+        // What an app sends that knows of no numbers. A number on a vendor's file is not taken.
+        var batch = older.GetChanges(0, As("boss")).Changes;
+        foreach (var r in batch.Revisions) Library.SaveUpload(older.GetContent(r), "boss");
+        batch = batch with { Revisions = [.. batch.Revisions.Select(r => r with { Seq = 0, CommunityMajor = r.Origin == Origins.Vendor ? 5 : 0, CommunityMinor = 0 })] };
+        Assert.Empty(Library.ApplyPush(batch, "boss", true).Rejected);
+        string?[] expected = ["1.0", null];
+        Assert.Equal(expected, Library.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
+        var app = App("a");
+        await Sync(app, "ann");
+        Assert.Equal(expected, app.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
+        // A server that sends none leaves the app's alone.
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(Library.Folder, "library.db")};Pooling=False"))
+        {
+            db.Open(); using var c = db.CreateCommand();
+            c.CommandText = "UPDATE meta SET value = value + 1 WHERE key = 'seq'; UPDATE revisions SET community_major = 0, seq = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'seq')"; c.ExecuteNonQuery();
+        }
+        Assert.True((await Sync(app, "ann")).Received > 0);
+        Assert.Equal(expected, app.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
+    }
+
+    [Fact]
     public async Task Same_file_added_offline_in_two_places_is_one_device()
     {
         var (a, b) = (App("a"), App("b"));

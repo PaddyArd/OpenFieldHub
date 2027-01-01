@@ -86,6 +86,7 @@ public sealed class CatalogueSourceTests : IDisposable
         await client.CopyAsync(_here, verified, false, "ann", false);
         var now = _here.GetDevice(verified);
         Assert.Equal((Origins.Modified, TrustStates.Draft), (now.Lines[0].Revisions.Single(r => r.Id == now.Lines[0].CurrentId).Origin, now.Trust[now.Lines[0].CurrentId].State));
+        Assert.Equal("1.0", now.Lines[0].Revisions.Single(r => r.Id == now.Lines[0].CurrentId).CommunityVersion);
         // What was deleted here does not come back this way for everyone.
         _here.SetDeviceDeleted(verified, true, "boss");
         Assert.Contains("deleted", (await Assert.ThrowsAsync<DeviceRepoException>(() => client.CopyAsync(_here, verified, false, "ann", false))).Message);

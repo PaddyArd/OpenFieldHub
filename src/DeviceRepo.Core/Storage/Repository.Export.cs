@@ -21,7 +21,7 @@ public sealed partial class Repository
     /// <summary>Writes a zip with one folder per vendor and device, and a list of the contents that opens in Excel.</summary>
     public int Export(IEnumerable<string> deviceIds, Stream output, ExportOptions options)
     {
-        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Author,Date,Notes,Source,Signature,Bus revision,Firmware\r\n");
+        var list = new StringBuilder("Path,Type,Vendor,Model,Ident number,Revision,Language,Origin,Author,Date,Notes,Source,Signature,Bus revision,Firmware,Community version\r\n");
         var count = 0;
         using var package = new Package(output);
         foreach (var id in deviceIds.Distinct())
@@ -36,7 +36,7 @@ public sealed partial class Repository
                     var older = revision.Id == line.CurrentId ? "" : $"older revisions/{revision.CreatedAt:yyyy-MM-dd HHmmss}/";
                     var path = package.Add(folder + older, revision.FileName, GetContent(revision), revision.CreatedAt);
                     list.AppendJoin(',', ((string?[])[path, device.Format, device.Vendor, revision.Model ?? device.Model, device.Ident, revision.VendorRevision, revision.Language,
-                        revision.Origin, options.Anonymous ? null : revision.Author, revision.CreatedAt.ToString("yyyy-MM-dd HH:mm"), options.Anonymous ? null : revision.Notes, .. TrustCells(detail.Trust[revision.Id])]).Select(Csv)).Append("\r\n");
+                        revision.Origin, options.Anonymous ? null : revision.Author, revision.CreatedAt.ToString("yyyy-MM-dd HH:mm"), options.Anonymous ? null : revision.Notes, .. TrustCells(detail.Trust[revision.Id]), revision.CommunityVersion]).Select(Csv)).Append("\r\n");
                     count++;
                 }
             AddSupporting(package, folder, Chosen(detail, options.Pictures, options.Documents).Where(a => !options.Anonymous || !Identity.IsNotes(a.Id)));

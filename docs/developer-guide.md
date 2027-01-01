@@ -92,7 +92,7 @@ accounts.db      Server only: users and sign-ins
 | Table | One row is |
 |:----------------|:----------------------------------------------------------------|
 | `devices` | A device with vendor, model, ident number and notes. |
-| `revisions` | One stored file. Never changed later, only added or marked deleted. |
+| `revisions` | One stored file. Never changed later, only added or marked deleted. Only the server may give an edit another community number when it arrives. |
 | `pictures` | An attachment of a device: a picture or a document, by `kind`, as a file or a link. The class is `Attachment`. **Links** on the page of a device shows the documents that have a `url`. They stay documents, so that older apps sync them. |
 | `marks` | What is said about one exact file of a device: its source, bus revision, firmware, or the result of the signature check. |
 | `projects` | A project with its owner and access. |
@@ -112,6 +112,7 @@ Rules to keep:
 - **Record IDs come from the content.** `Identity` makes the ID of a device from its format, vendor and ident number, and the ID of an imported revision from its device and checksum. Two people who add the same file offline make the same record. A change to `Identity` splits existing devices in two.
 - **Revisions form lines.** A line is one variant and language of a device. `ParentId` links a revision to the one it was made from.
 - **A conflict is a line with more than one end.** Resolving it adds a revision whose `MergedIds` names the others.
+- **A community number stands for one content of a line.** `Repository.Community.cs` gives an edit the next one, and never one that a deleted edit had. Restoring and resolving copy the number with the contents. The server may change the number of a revision that it receives, so an app takes over what the server sends.
 - **Deleting only sets a flag**, so that the deletion can be synced. Call `Track` wherever the flag may change: it fills `recycled` and `audit`. After `RecycleDays` the server sets `purged` and removes contents that nothing else uses. The record stays as deleted for good, because an app may still have to hear of it. The app removes contents as described under Offline files.
 - **Files that are added together have one entry** in the audit trail. `Repository.Audit.cs` keeps the batch in memory while its requests arrive. The sender names it in the header `X-DeviceRepo-Batch`: the web page for an import in several uploads, and the app for a sync. For an app that sends no name, requests less than 10 minutes apart are one batch. Whoever logs something about a project in `ApplyPush` adds it to `LoggedProjects`, so that it is not logged twice.
 - **The server says who deleted something**, from the sign-in and never from the record. `Repository.Recycle.cs` decides who may restore it.
@@ -159,6 +160,8 @@ On the server every write gets the next number from one counter, stored in `seq`
 | Case | What happens |
 |:-----------------------------------------|:-------------------------------------------------|
 | Two revisions of the same file | Both are kept, and the line is in conflict. |
+| Two people edited a file under the same community number | The one that arrives later gets the next free number. What was restored from it goes along. |
+| An app or server from before community numbers sends none | The server gives one. An app keeps its own. |
 | Device details changed in both places | The newer change wins. Both texts of the notes are kept if both sides changed them. |
 | Joined notes over 64 KB | The server keeps its own, and stores the others as a document. |
 | Two people saved a version under the same number | Both stay. The one that arrives later gets the next free number. |
@@ -290,7 +293,7 @@ All paths start with `/api`. Except for `/info` and `/auth`, they need a sign-in
 | `POST /import` | Add files, as a form with `files` |
 | `GET /revisions/{id}/text`, `/file` | The text or the original file |
 | `POST /revisions/{id}/export` | Zip of one file with chosen pictures and documents |
-| `POST /revisions/{id}/edit` | Save text as a new revision |
+| `POST /revisions/{id}/edit` | Save text as a new revision: `text`, `notes`, and `major` for a major community number |
 | `POST /revisions/{id}/restore`, `/resolve` | Go back to a revision, or settle a conflict |
 | `DELETE /revisions/{id}` | Delete a revision |
 | `POST /trust` | Say where files come from: `revisionIds` or `deviceIds`, `state`, `note` |
