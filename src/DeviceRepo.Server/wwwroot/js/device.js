@@ -1,5 +1,6 @@
 import { h, fill, icon, button, iconButton, get, api, dialog, confirm, field, select, language, date, size, plural, deviceName, community, communityChoice, vendorVersion, block, toast, fileInput, files, dropZone, check, download, pill } from './ui.js';
 import { navigate, refresh, state } from './main.js';
+import { addDevices, addVersion } from './basket.js';
 import { addToProject } from './projects.js';
 import { exportDialog } from './browse.js';
 import { markdown } from './reader.js';
@@ -19,7 +20,7 @@ export async function device(params, id) {
   if (params.has('view')) return fileView(d, lines, params);
   const formats = (await get('/facets')).formats;
   const compareFrom = new Set();
-  const compareButton = button('Compare selected', () => { const [a, b] = lines.flatMap(l => l.revisions).filter(r => compareFrom.has(r.id)).sort((x, y) => x.createdAt.localeCompare(y.createdAt)); navigate(`compare?left=${a.id}&right=${b.id}`); }, { icon: 'compare', disabled: true });
+  const compareButton = button('Compare selected', () => { const [a, b] = lines.flatMap(l => l.revisions).filter(r => compareFrom.has(r.id)).sort((x, y) => x.createdAt.localeCompare(y.createdAt)); navigate(`compare?left=${a.id}&right=${b.id}`); }, { icon: 'compare', hidden: true });
 
   const line = l => h('section', { class: 'panel' },
     h('header', null, h('h2', null, l.variant || 'File'), h('span', { class: 'tag' }, language(l.language)), l.conflict && h('span', { class: 'tag bad' }, 'Conflict'), h('span', { class: 'muted small' }, plural(l.revisions.length, 'revision')), h('div', { class: 'grow' }),
@@ -29,13 +30,13 @@ export async function device(params, id) {
       files.map(r => entry(l, r)), variants.length > 0 && h('div', { class: 'variants' }, h('h4', null, 'Community variants'), variants.map(r => entry(l, r))))));
 
   const entry = (l, r) => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
-      h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.disabled = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
+      h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.hidden = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
         r.id === l.currentId && !(l.conflict && l.headIds.includes(r.id)) && h('span', { class: 'tag current' }, 'Current'), l.conflict && l.headIds.includes(r.id) && h('span', { class: 'tag bad' }, 'Choose'), origin(r), trustBadge(trust[r.id].state)),
         h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id]), rating(r, ratings[r.id])),
       h('div', { class: 'acts' }, edits && l.conflict && l.headIds.includes(r.id) && button('Keep this one', async () => { await api('POST', `/revisions/${r.id}/resolve`, {}); refresh(); }, { kind: 'primary' }),
         r.isText && button('View', () => navigate(`device/${id}?view=${r.id}`), { kind: 'plain' }), edits && r.isText && button('Edit', () => navigate(`device/${id}?view=${r.id}&edit=1`), { kind: 'plain' }),
         edits && button('Source', async () => { if (await setTrust({ revisionIds: [r.id] }, trust[r.id].state, trust[r.id].note)) refresh(); }, { kind: 'plain', title: 'Say where this file comes from' }), edits && button('Fits', async () => { if (await setCompatibility(r, trust[r.id])) refresh(); }, { kind: 'plain', title: 'Enter the bus revision and firmware that this file is for' }),
-        button('Download', () => downloadRevision(r, detail), { kind: 'plain' }), projects && button('Add to project', () => addToProject({ revisionIds: [r.id] }), { kind: 'plain' }),
+        button('Download', () => downloadRevision(r, detail), { kind: 'plain' }), button('Add to basket', () => addVersion(id, lines, r.id), { kind: 'plain', title: 'Collect this version, to export it together with others' }), projects && button('Add to project', () => addToProject({ revisionIds: [r.id] }), { kind: 'plain' }),
         edits && r.origin === 'modified' && !l.endIds.includes(r.id) && !l.conflict && button('Restore', async () => { await api('POST', `/revisions/${r.id}/restore`); toast('Restored as the latest variant of its version.'); refresh(); }, { kind: 'plain' }),
         edits && iconButton('Delete this revision', 'trash', async () => { if (await confirm('Delete this revision?', `${r.fileName} from ${date(r.createdAt)} will leave the history. You can restore it from the recycle bin.`, 'Delete')) { await api('DELETE', '/revisions/' + r.id); refresh(); } })));
 
@@ -68,7 +69,7 @@ export async function device(params, id) {
 
   return h('div', { class: 'page' },
     h('div', { class: 'head' }, h('a', { class: 'button plain icon', href: '#/browse', 'aria-label': 'Back', title: 'Back to all devices', onclick: e => { if (history.length > 1) { e.preventDefault(); history.back(); } } }, icon('back')), h('h1', { class: 'grow' }, deviceName(d)), d.deleted && h('span', { class: 'tag bad' }, 'Deleted'), compareButton,
-      projects && button('Add to project', () => addToProject({ deviceIds: [id] }), { icon: 'project' }), button('Export', () => exportDialog([id]), { icon: 'download' }), edits && button('Edit details', () => edit(d), { icon: 'edit' }),
+      projects && button('Add to project', () => addToProject({ deviceIds: [id] }), { icon: 'project' }), button('Add to basket', () => addDevices([id]), { icon: 'basket', title: 'Collect devices, and export them together' }), button('Export', () => exportDialog([id]), { icon: 'download' }), edits && button('Edit details', () => edit(d), { icon: 'edit' }),
       edits && (d.deleted ? button('Put back', async () => { await api('POST', `/devices/${id}/restore`); refresh(); }) : iconButton('Delete this device', 'trash', async () => { if (await confirm('Delete this device?', `${deviceName(d)} and its history will leave the library here and on every synced computer. You can restore it from the recycle bin.`, 'Delete')) { await api('DELETE', '/devices/' + id); navigate('browse'); } }))),
     block([['Vendor', d.vendor], ['Vendor number', d.vendorId, 'mono'], ['Ident number', d.ident, 'mono'], ['Format', h('span', { title: formats.find(f => f.code === d.format)?.description }, pill(d.format))], ['Device type', d.category], ['Network', d.network], ['Added', `${date(d.createdAt)}${d.createdBy ? ', ' + d.createdBy : ''}`], ['Changed', `${date(d.updatedAt)}${d.updatedBy ? ', ' + d.updatedBy : ''}`]], 'four'),
     h('div', { class: 'dev' }, h('div', { class: 'col' }, lines.map(line),

@@ -237,6 +237,7 @@ internal sealed class BrowseView : UserControl, IRefreshable
         var hidden = ids.Count(id => !shown.Contains(id));
         _actions.Children.Add(Text($"{ids.Count} selected{(hidden > 0 ? $", {hidden} not shown" : "")}", "muted"));
         _actions.Children.Add(Ui.Button("Export", () => Dialogs.Export(_main, ids), "export"));
+        _actions.Children.Add(Ui.Button("Add to basket", () => BasketView.Add(_main, ids), "basket", tip: "Collect devices from several searches, and export them together"));
         _actions.Children.Add(Ui.Button("Add to project", () => Dialogs.AddToProject(_main, ids, []), "project"));
         if (!_query.DeletedOnly) _actions.Children.Add(Ui.Button("Source", async () => { if (await TrustDialogs.Set(this, state, "", null, true, (s, n) => state.Repository.SetDeviceTrust(ids, s, n, state.Author, state.MayVerify))) Refresh(); }, "verified", tip: "Say where the current files of these devices come from"));
         if (state.ChoosesOffline) _actions.Children.Add(Ui.Button("Keep offline", () => Dialogs.KeepOffline(_main, ids, Plural(ids.Count, "device")), "offline"));
@@ -266,7 +267,7 @@ internal sealed class BrowseView : UserControl, IRefreshable
         }).ToArray();
         var column = Col(12, Head(Text(Name(d), "h2", true), Ui.Button(null, () => { _selected = null; _grid.SelectedItem = null; Fit(); }, "close", "plain", "Close")), picture is null ? null : Picture(_main.Pictures, picture, 110),
             Block(2, [("Vendor", d.Vendor, "wide"), ("Model", d.Model, "wide"), ("Ident number", d.Ident, "mono"), ("Format", d.Format, "format"), ("Device type", d.Category, ""), ("Network", d.Network, ""), .. d.Notes is null ? Array.Empty<(string, string?, string)>() : [("Notes", d.Notes, "wide")]]),
-            Text(Plural(lines.Count, "current file"), "h2"), Col(8, rows), Attached("Manuals and documents", documents.Where(a => a.Url is null)), Attached("Links", documents.Where(a => a.Url is not null)), Wrap(Ui.Button("Open device", OpenSelected, "open"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [d.Id], []), "project"), _main.State.ChoosesOffline ? Ui.Button(_main.State.Repository.GetOffline(d.Id) is null ? "Keep offline" : "Kept offline", () => Dialogs.KeepOffline(_main, [d.Id], Name(d)), "offline") : null));
+            Text(Plural(lines.Count, "current file"), "h2"), Col(8, rows), Attached("Manuals and documents", documents.Where(a => a.Url is null)), Attached("Links", documents.Where(a => a.Url is not null)), Wrap(Ui.Button("Open device", OpenSelected, "open"), Ui.Button("Add to basket", () => BasketView.Add(_main, [d.Id]), "basket"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [d.Id], []), "project"), _main.State.ChoosesOffline ? Ui.Button(_main.State.Repository.GetOffline(d.Id) is null ? "Keep offline" : "Kept offline", () => Dialogs.KeepOffline(_main, [d.Id], Name(d)), "offline") : null));
         column.Margin = new Thickness(14);
         _detail.Child = new ScrollViewer { Content = column };
 

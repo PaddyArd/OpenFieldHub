@@ -302,7 +302,8 @@ All paths start with `/api`. Except for `/info` and `/auth`, they need a sign-in
 | `POST /revisions/{id}/compatibility` | Add what a file fits: `bus`, `firmware`. Null leaves one alone, and an empty text clears it. |
 | `GET /signers`, `POST`, `DELETE /signers/{fingerprint}` | Trusted signers of packages, administrators only |
 | `GET /compare` | Compare `left` with `right` |
-| `POST /export` | Zip of devices. `revisionIds` names exactly the files to take, in place of the current ones. |
+| `POST /export` | Zip of devices. `revisionIds` names exactly the files to take of a device. A device without any there gives its current files. |
+| `POST /export/basket` | What the basket shows of these `deviceIds`. Leaves out what is gone. The basket itself is in the browser, or in the settings of the app. |
 | `POST /export/supporting` | Number and size of the pictures and documents of devices |
 | `GET`, `POST /projects` | List or make projects |
 | `POST /projects/import` | Read a project package |

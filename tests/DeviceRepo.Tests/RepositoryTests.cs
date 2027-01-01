@@ -216,6 +216,11 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(["EXWO0ABC.gsd", "other versions/V2.3, community v1.0/EXWO0ABC.gsd"], Names(new() { Flat = true, Chosen = [edit.Id, old.Id] }, out text)); Assert.DoesNotContain("; ours", text);
         Assert.Throws<DeviceRepoException>(() => _repo.Export([old.DeviceId], new MemoryStream(), new() { Chosen = ["elsewhere"] }));
 
+        // In one export, a device with chosen files gives exactly those, and one without gives its current files.
+        var drive = Add(Samples.Eds()); var both = new MemoryStream();
+        Assert.Equal(2, _repo.Export([old.DeviceId, drive.DeviceId!], both, new() { Flat = true, Chosen = [edit.Id] }));
+        Assert.Equal(new[] { edit.Sha256, _repo.GetRevision(drive.RevisionId!).Sha256 }.Order(), _repo.NeededForExport([old.DeviceId, drive.DeviceId!], new() { Chosen = [edit.Id] }).Files.Order());
+
         // A project that took the edit is offered the next edit of that version, and the vendor's newer file while there is none.
         var pat = new Viewer("pat", true);
         string Offered(string project) => _repo.GetProject(project, pat).Files.Single().Newer?.Id ?? "";

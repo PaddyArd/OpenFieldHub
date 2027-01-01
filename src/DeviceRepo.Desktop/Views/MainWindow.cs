@@ -63,7 +63,7 @@ public sealed class MainWindow : Window
         _brand = new ContentControl { Margin = new Thickness(6, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Left };
         DockPanel.SetDock(_brand, Dock.Top);
         menu.Children.Add(_brand);
-        menu.Children.Add(Col(2, Nav("browse", "Library", "browse", () => _browse ??= new BrowseView(this)), Nav("projects", "Projects", "project", () => new ProjectsView(this)), Nav("add", "Add files", "add", () => new AddView(this)),
+        menu.Children.Add(Col(2, Nav("browse", "Library", "browse", () => _browse ??= new BrowseView(this)), Nav("projects", "Projects", "project", () => new ProjectsView(this)), Nav("basket", "Basket", "basket", () => new BasketView(this)), Nav("add", "Add files", "add", () => new AddView(this)),
             Nav("compare", "Compare", "compare", () => new CompareView(this)), Nav("catalogues", "Catalogues", "catalogue", () => new CataloguesView(this)), Nav("link", "PROFIBUS link", "link", () => new LinkView(this)), Nav("recycled", "Recycle bin", "trash", () => new RecycleView(this))));
         _side = new Border { Child = menu, BorderThickness = new Thickness(0, 0, 1, 0) };
         _side[!Border.BackgroundProperty] = Resource("Nav"); _side[!Border.BorderBrushProperty] = Resource("Line");
@@ -222,6 +222,9 @@ public sealed class MainWindow : Window
 
     private void ShowState()
     {
+        var collected = State.Settings.Basket.Count;
+        ((TextBlock)((StackPanel)_nav["basket"].Content!).Children[2]).Text = collected == 0 ? "Basket" : $"Basket ({collected:N0})";
+        ToolTip.SetTip(_nav["basket"], collected == 0 ? "Export basket" : $"Export basket, {Plural(collected, "device")}");
         var unsent = State.Unsent > 0 ? $" {Plural(State.Unsent, "change")} not sent yet." : "";
         var last = State.LastSync is { } t ? $"Last sync {Date(t)}." : "";
         _syncText.Text = State.State switch

@@ -232,6 +232,20 @@ internal static class ApiEndpoints
             return repo.Search((http.IsVisitor() ? Access.ForVisitor(query) : query) with { Offset = 0, Limit = 5000 }).Items.Select(d => d.Id).ToList();
         }
         api.MapPost("/export/supporting", (ExportRequest body, HttpContext http, Repository repo) => repo.GetSupporting(Devices(body, http, repo), http.IsVisitor())).ForVisitors().InDemo(changes: false);
+        // What the basket of the web page shows. Devices that are gone, or that a visitor may not see, are left out instead of refused.
+        api.MapPost("/export/basket", (ExportRequest body, HttpContext http, Repository repo) =>
+        {
+            if (body.DeviceIds is not { Count: <= 1000 } ids) throw new DeviceRepoException("A basket holds up to 1000 devices.");
+            return ids.Distinct().Where(id => http.IsVisitor() ? repo.IsOpenToVisitors(id) : repo.HasDevice(id)).Select(repo.GetDevice).Select(d => new
+            {
+                device = new { d.Device.Id, d.Device.Vendor, d.Device.Model, d.Device.Ident, d.Device.Format },
+                lines = d.Lines.Select(l => new
+                {
+                    l.Variant, l.Language, l.CurrentId,
+                    revisions = l.Revisions.Select(r => new { r.Id, r.FileName, r.Origin, r.CreatedAt, r.SourceVersion, r.CommunityVersion, r.CommunityBase, notes = http.IsVisitor() ? null : r.Notes }),
+                }),
+            }).ToList();
+        }).ForVisitors().FewVisitorsAtOnce().InDemo(changes: false);
         api.MapPost("/export", (ExportRequest body, HttpContext http, Repository repo, Limits limits) =>
         {
             var ids = Devices(body, http, repo);
