@@ -140,8 +140,15 @@ public sealed partial class Repository
                 Id = revisionId, Origin = options.Modified ? Origins.Modified : Origins.Vendor,
                 Notes = Blank(options.Notes), Author = options.Author, CreatedAt = now, ParentId = historical ? null : current?.Id, Historical = historical,
             };
+            var beside = false;
             if (options.Modified)
+            {
+                // An edit of another version than the current one goes beside it, and not in its place.
+                var source = options.Community?.Base ?? FindSource(OthersInLine(db, tx, revision), revision);
+                if (current is not null && current.SourceVersion != source && line!.Revisions.FirstOrDefault(r => r.SourceVersion == source && line.EndIds.Contains(r.Id)) is { } end)
+                    (revision, beside) = (revision with { ParentId = end.Id }, true);
                 revision = options.Community is { } number ? WithFreeNumber(db, tx, revision with { CommunityMajor = number.Major, CommunityMinor = number.Minor, CommunityBase = number.Base }) : WithNextNumber(db, tx, revision, options.Major);
+            }
             var comesBack = device.Deleted && !IsPurged(db, tx, id) || returns && !IsPurged(db, tx, revisionId);
             SaveDevice(db, tx, device with { Deleted = false, UpdatedAt = now, UpdatedBy = options.Author });
             if (duplicate is null) { InsertRevision(db, tx, revision); CheckSignature(db, tx, revision, file.Data); }
@@ -152,7 +159,8 @@ public sealed partial class Repository
             KeepOwn(db, tx, id);
             // A deleted file returns to its old place in the history, which may not be the newest one.
             var stays = returns && BuildLines(Query(db, tx, "SELECT * FROM revisions WHERE device_id = $id", ReadRevision, ("$id", id))).First(l => l.Revisions.Any(r => r.Id == revisionId)).CurrentId != revisionId;
-            result = stays ? new ImportResult(name, ImportStatus.NewRevision, id, revisionId, "Put back into the history. A newer file stays current. To use this one, open it there and choose Restore.")
+            result = beside ? new ImportResult(name, ImportStatus.NewRevision, id, revision.Id, $"Added as an edit of {revision.CommunityBase}. The current file stays the same.")
+                : stays ? new ImportResult(name, ImportStatus.NewRevision, id, revisionId, "Put back into the history. A newer file stays current. To use this one, open it there and choose Restore.")
                 : isNew ? new ImportResult(name, ImportStatus.Added, id, revision.Id, parsed.Warning)
                 : current is not null ? new ImportResult(name, ImportStatus.NewRevision, id, revision.Id,
                     historical ? "Added to the history as an older release." : parsed.Warning)

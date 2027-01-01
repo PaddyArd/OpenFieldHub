@@ -113,8 +113,6 @@ public sealed class RepositoryTests : IDisposable
         var onNewer = Save(newer, "; c");
         Assert.Equal([("1.0", "V2.4"), ("1.0", "V1.2"), ("2.0", "V2.3")], new[] { Id(onNewer), Id(Save(older, "; d")), Id(Save(next, "; e", major: true)) });
         // What was restored belongs to its own source and not to the file that was current before.
-        // Edits of two releases side by side are a conflict, and the one that is kept has its number still.
-        Assert.Equal(("1.0", "V2.4"), Id(_repo.ResolveConflict(onNewer.Id, null, "pat")));
         var back = _repo.Restore(edit.Id, "pat");
         Assert.Equal([("1.0", "V2.3"), ("2.1", "V2.3")], new[] { Id(back), Id(Save(back, "; f")) });
         // Another version number in the text makes it no other file of the vendor.
@@ -122,8 +120,59 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(("V1.2", ("1.1", "V2.4")), (renamed.VendorRevision, Id(renamed)));
         // A file that was edited elsewhere goes by the version that it states, or else by the current file.
         Assert.Equal([("2.0", "V1.2"), ("1.2", "V2.4")], new[] { Id(Put(Gsd("V1.2", "; ours\n"), true, true)), Id(Save(renamed, "; g")) });
-        Thread.Sleep(5); var last = Save(renamed, "; h"); Thread.Sleep(5);
-        Assert.Equal(("1.3", last.Id, ("1.4", "V2.4")), (last.CommunityVersion, _repo.GetDevice(first.DeviceId).Lines[0].CurrentId, Id(Put(Gsd("V9", "; ours\n"), true))));
+        // One that states a version which is not here belongs to the current file.
+        var line = _repo.GetDevice(first.DeviceId).Lines[0];
+        var now = line.Revisions.First(r => r.Id == line.CurrentId);
+        Assert.Equal("V2.3", now.CommunityBase);
+        Assert.Equal(("2.2", "V2.3"), Id(Put(Gsd("V9", "; ours\n"), true)));
+    }
+
+    [Fact]
+    public void Edits_of_different_versions_stand_side_by_side_and_those_of_one_version_conflict()
+    {
+        string Gsd(string version) => Samples.Gsd().Replace("Revision = \"V1.0\"", "Revision = \"" + version + "\"");
+        Revision Put(string text, bool ours = false) => _repo.GetRevision(_repo.Import([new InputFile("EXWO0ABC.gsd", Samples.Bytes(text))], new() { Modified = ours })[0].RevisionId!);
+        Revision Save(Revision on, string line) { Thread.Sleep(3); return _repo.SaveText(on.Id, _repo.GetText(on).Text + line + "\n", "x", "pat"); }
+        var old = Put(Gsd("V2.3")); var a = Save(old, "; a"); Thread.Sleep(3);
+        var newer = Put(Gsd("V2.4"));
+        void Is(Revision current, params Revision[] choices)
+        {
+            var line = _repo.GetDevice(old.DeviceId).Lines[0];
+            Assert.Equal((current.Id, choices.Length > 0), (line.CurrentId, line.Conflict));
+            if (choices.Length > 0) Assert.Equal(choices.Select(c => c.Id).Order(), line.HeadIds.Order());
+            Assert.Equal(choices.Length > 0 ? 1 : 0, _repo.Search(new() { ConflictsOnly = true }).Total);
+        }
+        // An edit of the older version leaves the newer one current, also if it comes later or from outside.
+        var b = Save(a, "; b"); Is(newer);
+        var c = Save(newer, "; c"); Is(c);
+        var d = Save(b, "; d"); Is(c);
+        var e = Put(Gsd("V2.3") + "; e\n", ours: true); Is(c);
+        Assert.Equal(("1.3", d.Id), (e.CommunityVersion, e.ParentId));
+        // Two edits of the same version are a conflict, whichever version is current, and resolving it does not change that.
+        var f = Save(d, "; f"); Is(c, e, f);
+        Assert.Throws<DeviceRepoException>(() => _repo.Restore(a.Id, "pat"));
+        var kept = _repo.ResolveConflict(f.Id, null, "pat"); Is(c);
+        // Restoring is how an older version becomes current. Edits of both go on without a conflict.
+        Thread.Sleep(3); var back = _repo.Restore(a.Id, "pat"); Is(back);
+        var g = Save(back, "; g"); Is(g);
+        Save(c, "; h"); Is(g);
+        Assert.Equal("1.4", kept.CommunityVersion);
+    }
+
+    [Fact]
+    public void Two_versions_added_without_knowing_of_each_other_are_a_conflict_until_one_is_kept()
+    {
+        Revision New(string id, string version, string? parent, params string[] merged) => new() { Id = id, Sha256 = id[..1], VendorRevision = version, ParentId = parent, MergedIds = [.. merged], CreatedAt = DateTimeOffset.UnixEpoch.AddDays(id[0]) };
+        List<Revision> all = [New("a", "V1", null), New("b", "V2", "a"), New("c", "V3", "a")];
+        var line = Repository.BuildLines(all)[0];
+        Assert.Equal((true, 2), (line.Conflict, line.HeadIds.Count));
+        all.Add(New("b2", "V2", "b", "c") with { CreatedAt = DateTimeOffset.UnixEpoch.AddDays(200) });
+        line = Repository.BuildLines(all)[0];
+        Assert.Equal((false, "b2"), (line.Conflict, line.CurrentId));
+        // A later edit of the other one does not open it again.
+        all.Add(New("d", "V3", "c") with { Origin = Origins.Modified, CommunityBase = "V3", CreatedAt = DateTimeOffset.UnixEpoch.AddDays(300) });
+        line = Repository.BuildLines(all)[0];
+        Assert.Equal((false, "b2"), (line.Conflict, line.CurrentId));
     }
 
     [Theory, InlineData(false), InlineData(true)]

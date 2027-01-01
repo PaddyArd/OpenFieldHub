@@ -111,7 +111,7 @@ Rules to keep:
 
 - **Record IDs come from the content.** `Identity` makes the ID of a device from its format, vendor and ident number, and the ID of an imported revision from its device and checksum. Two people who add the same file offline make the same record. A change to `Identity` splits existing devices in two.
 - **Revisions form lines.** A line is one variant and language of a device. `ParentId` links a revision to the one it was made from.
-- **A conflict is a line with more than one end.** Resolving it adds a revision whose `MergedIds` names the others.
+- **A conflict is two ends for one version of the vendor's file**, as `SourceVersion` has it. Ends of different versions stand side by side, and `BuildLines` finds the current one among them: the version that took the place of the others last, by descent and not by the clock. Resolving a conflict adds a revision whose `MergedIds` names the others. An app from before community numbers still shows ends of different versions as a conflict.
 - **A community number stands for one content of a line and one version of the vendor's file.** `CommunityBase` holds that version, as `SourceVersion` of the vendor's file had it. `Repository.Community.cs` finds it through `ParentId`, and gives an edit the next number of that version, never one that a deleted edit had. Restoring and resolving copy both with the contents, because the parent of a restored revision is the one it replaced. The server may change the number of a revision that it receives, so an app takes over what the server sends.
 - **Deleting only sets a flag**, so that the deletion can be synced. Call `Track` wherever the flag may change: it fills `recycled` and `audit`. After `RecycleDays` the server sets `purged` and removes contents that nothing else uses. The record stays as deleted for good, because an app may still have to hear of it. The app removes contents as described under Offline files.
 - **Files that are added together have one entry** in the audit trail. `Repository.Audit.cs` keeps the batch in memory while its requests arrive. The sender names it in the header `X-DeviceRepo-Batch`: the web page for an import in several uploads, and the app for a sync. For an app that sends no name, requests less than 10 minutes apart are one batch. Whoever logs something about a project in `ApplyPush` adds it to `LoggedProjects`, so that it is not logged twice.
@@ -159,7 +159,8 @@ On the server every write gets the next number from one counter, stored in `seq`
 
 | Case | What happens |
 |:-----------------------------------------|:-------------------------------------------------|
-| Two revisions of the same file | Both are kept, and the line is in conflict. |
+| Two edits of the same version of a file | Both are kept, and the line is in conflict. |
+| Edits of different versions of the vendor's file | Both are kept side by side. The version that was added last stays current. |
 | Two people edited a file under the same community number | The one that arrives later gets the next free number. What was restored from it goes along. |
 | An app or server from before community numbers sends none | The server gives one. An app keeps its own. |
 | Device details changed in both places | The newer change wins. Both texts of the notes are kept if both sides changed them. |

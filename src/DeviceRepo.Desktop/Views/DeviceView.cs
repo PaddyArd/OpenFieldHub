@@ -83,7 +83,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
             tick.IsCheckedChanged += (_, _) => { if (tick.IsChecked == true) _compare.Add(r.Id); else _compare.Remove(r.Id); compare.IsVisible = _compare.Count == 2; };
             ToolTip.SetTip(tick, "Tick two revisions to compare them");
             var facts = Join("  ·  ", r.VendorRevision is null ? null : "Revision " + r.VendorRevision, Community(r), r.FileDate, Size(r.Size), Date(r.CreatedAt), r.Author);
-            var text = Col(2, Wrap(tick, isCurrent && !l.Conflict ? Tag("Current", "current") : null, choice ? Tag("Choose", "bad") : null, r.Origin == Origins.Modified ? Tag("Edited") : r.Historical ? Tag("Older release") : null, TrustTag(_trust[r.Id].State), Here(r.Sha256)),
+            var text = Col(2, Wrap(tick, isCurrent && !choice ? Tag("Current", "current") : null, choice ? Tag("Choose", "bad") : null, r.Origin == Origins.Modified ? Tag("Edited") : r.Historical ? Tag("Older release") : null, TrustTag(_trust[r.Id].State), Here(r.Sha256)),
                 Text(facts, "muted small", true), r.Notes is null ? null : Text(r.Notes, wrap: true), r.Warning is null ? null : Text(r.Warning, "muted small", true), TrustDetails(_trust[r.Id]));
             var acts = Head(text,
                 choice ? Ui.Button("Keep this one", () => { Repo.ResolveConflict(r.Id, null, _main.State.Author); Refresh(); }, null, "primary") : null,

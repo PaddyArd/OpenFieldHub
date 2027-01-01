@@ -17,6 +17,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ### Changed
 
+- **Edits of different versions of the vendor's file are no conflict any more.** An edit of V2.3 stays beside V2.4 and its edits. The version that was added last stays the current file, until someone chooses **Restore** beside another one. Two edits of the same version still are a conflict. Apps of earlier versions go on showing both as one.
 - The program's repository is now `TheLooneyLab/OpenFieldHub` on GitHub. Servers of version 3.0 and later find new versions there without a change, because GitHub leads them on from the old address.
 
 ### Fixed

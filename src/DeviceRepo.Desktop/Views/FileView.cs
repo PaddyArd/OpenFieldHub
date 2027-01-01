@@ -41,7 +41,8 @@ internal sealed class FileView : UserControl
                 main.GoBack();
             }, null, "primary"))
             : Head(title, Ui.Button("Find", () => { search.Open(); search.Focus(); }, "search", tip: "Ctrl+F"), Ui.Button("Save as", () => Dialogs.SaveRevision(main, r), "export"), Ui.Button("Edit", () => main.Replace("browse", () => new FileView(main, revisionId, true)), "edit"));
-        var top = Col(10, head, edit && line.CurrentId != r.Id ? Note("warning", "This is not the current revision. Saving it next to newer changes creates a conflict to resolve.") : null, edit ? Field("What did you change?", notes) : null, edit ? number : null);
+        var top = Col(10, head, edit && !line.EndIds.Contains(r.Id) ? Note("warning", "There is a newer edit of this version. Saving this one next to it creates a conflict to resolve.")
+            : edit && line.Revisions.First(x => x.Id == line.CurrentId).SourceVersion is { } current && current != r.SourceVersion ? Note("info", $"Your edit will belong to {r.SourceVersion}. The current file, from {current}, stays the same.") : null, edit ? Field("What did you change?", notes) : null, edit ? number : null);
         top.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(top, Dock.Top);
         var frame = new Border { Classes = { "panel" }, Child = editor, ClipToBounds = true };

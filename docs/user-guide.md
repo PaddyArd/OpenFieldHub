@@ -273,8 +273,9 @@ An edited file has a version number of its own beside the vendor's, with the ver
 - The first edit of a vendor's version is v1.0. Each later one raises the number after the point: v1.1, v1.2 and so on.
 - For a larger change, choose **Major change** under **Community version** before you save. After v1.2 that gives v2.0. The choice is there from the second edit on.
 - Each version of the vendor's file has a count of its own. The first edit of V2.4 is v1.0 again, and so is the first edit of an older V1.2. If you go on with an edit of V2.3, its count goes on too.
+- Edits of different versions stand side by side. An edit of an older version does not become the current file: that stays the version that was added last, with its latest edit. To use an edit of the older version as the current file, choose **Restore** beside it. Exports and the mirror hold the current file, and **Add to project** beside a revision takes any other.
 - If the vendor's file states no version, its date stands there instead. Two files of the vendor that state the same version share one count.
-- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**. It belongs to the vendor's version that it states, or to the current file if that version is not in the library.
+- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**. It belongs to the vendor's version that it states, or to the current file if that version is not on the device.
 - Each variant and language counts by itself, and the number of a deleted edit is not used again.
 - **Restore** brings an earlier edit back with the number that it had.
 - If two people edit the same file offline, the server may give the edit that arrives later the next free number.
@@ -391,7 +392,7 @@ You delete your own private projects with the bin symbol. A project that is shar
 
 # When two people change the same file
 
-If two people edit the same revision, for example while one is offline, both edits are kept and the device is marked **Conflict**. Nothing is overwritten.
+If two people edit the same version of a file, for example while one is offline, both edits are kept and the device is marked **Conflict**. Nothing is overwritten. Edits of different versions of the vendor's file are no conflict, but two versions that were added without knowing of each other are, because someone has to say which one is current.
 
 ![A device with a conflict](images/app-conflict.png)
 

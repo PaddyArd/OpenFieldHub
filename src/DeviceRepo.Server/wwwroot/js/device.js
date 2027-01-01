@@ -27,7 +27,7 @@ export async function device(params, id) {
     l.conflict && edits && h('div', { class: 'note error' }, 'This file was changed in two places at the same time. Compare the versions, then choose the one to keep. The other stays in the history.'),
     l.revisions.map(r => h('div', { class: 'rev' + (r.id === l.currentId ? ' cur' : '') }, h('span', { class: 'dot' }),
       h('div', null, h('div', { class: 'row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', 'aria-label': 'Select for comparison', onchange: e => { e.target.checked ? compareFrom.add(r.id) : compareFrom.delete(r.id); compareButton.disabled = compareFrom.size !== 2; } }), h('span', { class: 'mono' }, r.fileName)),
-        r.id === l.currentId && !l.conflict && h('span', { class: 'tag current' }, 'Current'), l.conflict && l.headIds.includes(r.id) && h('span', { class: 'tag bad' }, 'Choose'), origin(r), trustBadge(trust[r.id].state)),
+        r.id === l.currentId && !(l.conflict && l.headIds.includes(r.id)) && h('span', { class: 'tag current' }, 'Current'), l.conflict && l.headIds.includes(r.id) && h('span', { class: 'tag bad' }, 'Choose'), origin(r), trustBadge(trust[r.id].state)),
         h('div', { class: 'small muted' }, [r.vendorRevision && 'Revision ' + r.vendorRevision, community(r), r.fileDate, size(r.size), date(r.createdAt), r.author].filter(Boolean).join(' · ')), r.notes && h('div', { class: 'pre' }, r.notes), r.warning && h('div', { class: 'small muted' }, r.warning), trustDetails(trust[r.id]), rating(r, ratings[r.id])),
       h('div', { class: 'acts' }, edits && l.conflict && l.headIds.includes(r.id) && button('Keep this one', async () => { await api('POST', `/revisions/${r.id}/resolve`, {}); refresh(); }, { kind: 'primary' }),
         r.isText && button('View', () => navigate(`device/${id}?view=${r.id}`), { kind: 'plain' }), edits && r.isText && button('Edit', () => navigate(`device/${id}?view=${r.id}&edit=1`), { kind: 'plain' }),
@@ -111,6 +111,7 @@ async function fileView(d, lines, params) {
     const first = editor.value;
     const notes = field('What did you change?', 'notes', '', { required: true });
     const number = communityChoice(line, r.sourceVersion);
+    const current = line?.revisions.find(x => x.id === line.currentId);
     const leave = e => { if (editor.value !== first) e.preventDefault(); };
     addEventListener('beforeunload', leave); addEventListener('hashchange', () => removeEventListener('beforeunload', leave), { once: true });
     editor.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); editor.setRangeText('\t', editor.selectionStart, editor.selectionEnd, 'end'); } });
@@ -120,7 +121,8 @@ async function fileView(d, lines, params) {
         if (saved.warning && saved.warning !== r.warning) toast('Saved, but check the file. ' + saved.warning, true); else toast(`Saved as community v${saved.communityVersion} from ${saved.communityBase}.`);
         navigate(back);
       }, { kind: 'primary' })),
-      line && line.currentId !== r.id && h('div', { class: 'note warning' }, 'This is not the current revision. Saving it next to newer changes creates a conflict to resolve.'), notes, number, editor);
+      line && !line.endIds.includes(r.id) ? h('div', { class: 'note warning' }, 'There is a newer edit of this version. Saving this one next to it creates a conflict to resolve.')
+        : current && current.sourceVersion !== r.sourceVersion && h('div', { class: 'note' }, `Your edit will belong to ${r.sourceVersion}. The current file, from ${current.sourceVersion}, stays the same.`), notes, number, editor);
   }
   const xml = text.trimStart().startsWith('<'), all = text.split('\n');
   if (all.at(-1) === '') all.pop();

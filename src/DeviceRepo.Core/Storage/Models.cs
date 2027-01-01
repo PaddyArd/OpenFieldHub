@@ -129,8 +129,13 @@ public sealed record Facet(string Value, int Count);
 /// <summary>The values to filter by, each with the number of devices left if it is chosen.</summary>
 public sealed record Facets(List<Facet> Formats, List<Facet> Vendors, List<Facet> Networks, List<Facet> Categories, List<Facet> Languages, int Total, int Conflicts, int Modified, int WithPicture, int WithDocument, int Offline, List<Facet> Trust);
 
-/// <summary>The history of one variant in one language.</summary>
-public sealed record RevisionLine(string Variant, string Language, string CurrentId, bool Conflict, List<string> HeadIds, List<Revision> Revisions);
+/// <summary>The history of one variant in one language. Edits of several versions of the vendor's file stand side by side in it.</summary>
+/// <param name="HeadIds">In a conflict, the revisions to choose from. Otherwise those that nothing came after.</param>
+public sealed record RevisionLine(string Variant, string Language, string CurrentId, bool Conflict, List<string> HeadIds, List<Revision> Revisions)
+{
+    /// <summary>The latest revision for each version of the vendor's file. Editing another one makes a conflict.</summary>
+    public List<string> EndIds { get; init; } = [];
+}
 public sealed record DeviceDetail(Device Device, List<RevisionLine> Lines, List<Attachment> Pictures, List<Attachment> Documents)
 {
     /// <summary>Where each file comes from and what it fits, by the ID of its revision.</summary>
