@@ -211,7 +211,9 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(["EXWO0ABC.gsd"], Names(new() { Flat = true }, out var text)); Assert.Contains("V2.4", text);
         Assert.Equal(["EXWO0ABC.gsd"], Names(new() { Flat = true, Chosen = [edit.Id] }, out text)); Assert.Contains("; ours", text);
         Assert.Equal([edit.Sha256], _repo.NeededForExport([old.DeviceId], new() { Chosen = [edit.Id] }).Files);
-        Assert.Equal(3, Names(new() { AllRevisions = true }, out _).Length);
+        // Of several versions, the current one or else the latest keeps its place, and the others are in folders that say which they are.
+        Assert.Equal(["EXWO0ABC.gsd", "other versions/V2.3, community v1.0/EXWO0ABC.gsd", "other versions/V2.3/EXWO0ABC.gsd"], Names(new() { Flat = true, AllRevisions = true }, out _).Order(StringComparer.Ordinal));
+        Assert.Equal(["EXWO0ABC.gsd", "other versions/V2.3, community v1.0/EXWO0ABC.gsd"], Names(new() { Flat = true, Chosen = [edit.Id, old.Id] }, out text)); Assert.DoesNotContain("; ours", text);
         Assert.Throws<DeviceRepoException>(() => _repo.Export([old.DeviceId], new MemoryStream(), new() { Chosen = ["elsewhere"] }));
 
         // A project that took the edit is offered the next edit of that version, and the vendor's newer file while there is none.

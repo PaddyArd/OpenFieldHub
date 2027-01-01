@@ -247,6 +247,15 @@ textarea.write { font: 1.3rem/2rem var(--mono); resize: none; }
 div.write { overflow: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--window); }
 .toomuch { color: var(--bad); }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: .8rem; } legend { padding: 0 0 .6rem; }
+input[type=checkbox]:indeterminate { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:indeterminate::before { content: ""; width: .9rem; height: .2rem; background: var(--window); }
+.tree { border: 1px solid var(--line2); border-radius: var(--r); background: var(--window); padding: .6rem; max-height: 32rem; overflow: auto; }
+.tree .node { display: flex; align-items: center; gap: .4rem; min-height: 3.2rem; padding: .3rem 0; }
+.tree .kids { margin-left: 2.4rem; }
+.tree .fold { width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; flex: none; display: grid; place-items: center; }
+.tree .fold[aria-expanded=true] svg { transform: rotate(90deg); }
+.tree .check { flex: 1; min-width: 0; }
+.tree .check > span { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; }
 dialog .check span { overflow-wrap: anywhere; min-width: 0; }
 
 /* rest */

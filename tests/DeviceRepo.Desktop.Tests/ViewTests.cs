@@ -301,16 +301,25 @@ public sealed class ViewTests : IDisposable
             window.ShowDevice(id); await Settle();
             Click("Add to project"); await Settle();
             var dialog = window.OwnedWindows.Single(); Shot(dialog, "add-version");
-            var versions = dialog.GetVisualDescendants().OfType<ComboBox>().Last();
-            Assert.Equal((3, 0), (versions.ItemCount, versions.SelectedIndex));
-            versions.SelectedIndex = pick;
-            dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Add").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Settle();
+            // All versions, the vendor's one, its file and two community variants. Only the file is ticked at first.
+            var ticks = dialog.GetVisualDescendants().OfType<CheckBox>().ToList();
+            Assert.Equal([null, null, true, false, false], ticks.Select(t => t.IsChecked));
+            if (pick == 1)
+            {
+                void Tick(int i) => ticks[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Tick(0); Assert.All(ticks, t => Assert.True(t.IsChecked)); // a part becomes all
+                Tick(1); Assert.All(ticks, t => Assert.False(t.IsChecked));
+                Press("Add"); await Settle(); Assert.True(dialog.IsVisible); // refused: nothing is ticked
+                ticks[3].IsChecked = true; Tick(3);
+            }
+            Press("Add"); await Settle();
+            void Press(string label) => dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Contains(version, state.Repository.GetProject(project, state.Viewer).Files.Select(f => f.Revision!.CommunityVersion));
             Assert.Equal(pick + 1, state.Repository.GetProject(project, state.Viewer).Files.Count);
         }
         Click("Export"); await Settle();
         var export = window.OwnedWindows.Single(); Shot(export, "export-version"); AssertFits(export, "export");
-        Assert.Contains(export.GetVisualDescendants().OfType<ComboBox>(), c => c.ItemCount == 3 && c.IsEffectivelyVisible);
+        Assert.Equal(5, export.GetVisualDescendants().OfType<CheckBox>().Count(c => c.IsEffectivelyVisible));
         export.Close();
 
         window.Open("browse"); await Settle();

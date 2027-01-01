@@ -170,7 +170,7 @@ The vendor's own file of the latest version is marked **Current**. An export, th
 
 ## Choose a version
 
-Beside every file, the vendor's or a community variant, are **Save as** or **Download**, and **Add to project**. The buttons **Add to project** and **Export** at the top of the page ask for the version. The current file is chosen until you take another one.
+Beside every file, the vendor's or a community variant, are **Save as** or **Download**, and **Add to project**. The buttons **Add to project** and **Export** at the top of the page show the versions as a list with tick boxes: the vendor's versions, with the community variants below each. The current file is ticked at first. Tick one or several others, or tick a version to take everything below it. A box with a line or square in it means that only some of the files below it are ticked.
 
 ## What you can do with a file
 
@@ -309,11 +309,11 @@ Choose two files under **Compare**, or tick two revisions of a device. The older
 
 Export devices in three ways:
 
-- One device: **Export** on its page. Under **Version** you can choose any vendor version or community variant.
+- One device: **Export** on its page. Under **Versions**, tick the vendor versions and community variants that you want.
 - Several: tick them in the Library, then **Export**.
 - A whole search result: **Export result** in the Library.
 
-You get a zip with one folder for each vendor and device, or with all files in one folder for engineering tools that import a folder. It has the latest vendor version of each file. You can include every revision, the pictures and the manuals. The app first fetches the files that are not on your computer. `contents.csv` in the zip lists the files and opens in Excel. It has the source of each file and what it fits.
+You get a zip with one folder for each vendor and device, or with all files in one folder for engineering tools that import a folder. With several devices it has the latest vendor version of each file. Tick **Also older vendor versions and community variants** to get them all. You can include the pictures and the manuals too. If the zip has several versions of a file, one is in the folder of the device: the current one, or else the latest. The others are under `other versions`, in folders such as `V2.3, community v1.0`. The app first fetches the files that are not on your computer. `contents.csv` in the zip lists the files and opens in Excel. It has the source of each file and what it fits.
 
 # Projects
 
@@ -322,7 +322,7 @@ A project keeps the exact files used on a job. When the library later gets a new
 ![A project](images/app-project.png)
 
 1. Open **Projects** and choose **New project**. Besides the name you can fill in the project number, the customer, the site, the process or plant area, the name or ID of the PLC and a description. The search on the Projects page looks in all of them.
-2. Select devices in the Library and choose **Add to project**. The latest vendor version of each variant is added, in the neutral language or else in English. With one device you can choose another version, also a community variant. For another language, use **Add to project** beside that file.
+2. Select devices in the Library and choose **Add to project**. The latest vendor version of each variant is added, in the neutral language or else in English. With one device you can tick other versions, languages and community variants, also several.
 3. Add files that belong only to this job, such as a combined link GSD, with **Add a project file**. They do not go into the library.
 
 When there is a newer vendor version in the library, **What changed** compares it and **Update** takes it over. **Update all** does so for the whole project. A file that you took as a community variant goes on with the next edit of the same version, or with a later version of the vendor if there is no such edit. Look at **What changed** first then, because the vendor's file does not have your changes.
