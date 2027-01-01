@@ -67,7 +67,7 @@ public sealed partial class Repository : IDisposable
                 file_name TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL, origin TEXT NOT NULL, notes TEXT, author TEXT,
                 created_at TEXT NOT NULL, parent_id TEXT, merged_ids TEXT NOT NULL, model TEXT, vendor_revision TEXT, file_date TEXT,
                 historical INTEGER NOT NULL, is_text INTEGER NOT NULL, warning TEXT, properties TEXT NOT NULL, image_names TEXT NOT NULL,
-                community_major INTEGER NOT NULL DEFAULT 0, community_minor INTEGER NOT NULL DEFAULT 0,
+                community_major INTEGER NOT NULL DEFAULT 0, community_minor INTEGER NOT NULL DEFAULT 0, community_base TEXT,
                 deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 0);
             -- Pictures and, with another kind, documents:
             CREATE TABLE pictures (

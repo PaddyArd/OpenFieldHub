@@ -157,12 +157,16 @@ const languages = { default: 'Neutral', en: 'English', de: 'German', fr: 'French
 export const language = code => languages[code] ?? code.toUpperCase();
 export const date = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-/** The number of an edited file, beside the one of its vendor. */
-export const community = r => r?.communityVersion && 'Community v' + r.communityVersion;
-/** Asks whether an edit is a minor or a major change. The first edit of a file is always 1.0, so there is nothing to ask. */
-export const communityChoice = line => {
-  const last = (line?.revisions ?? []).filter(r => r.communityMajor > 0).sort((a, b) => b.communityMajor - a.communityMajor || b.communityMinor - a.communityMinor)[0];
-  return last && select('Community version', 'major', [['', `Minor change, v${last.communityMajor}.${last.communityMinor + 1}`], ['true', `Major change, v${last.communityMajor + 1}.0`]], '');
+/** The number of an edited file, with the vendor's version that it was made from. */
+export const community = r => r?.communityVersion && `Community v${r.communityVersion} from ${r.communityBase}`;
+/**
+ * Asks whether an edit is a minor or a major change. The first edit of a version of the vendor's file is always 1.0, so there is nothing to ask.
+ * For a file from outside there is no source, and only saving it shows which version it belongs to.
+ */
+export const communityChoice = (line, source) => {
+  const last = (line?.revisions ?? []).filter(r => r.communityMajor > 0 && (!source || r.communityBase === source)).sort((a, b) => b.communityMajor - a.communityMajor || b.communityMinor - a.communityMinor)[0];
+  const number = (major, minor) => source ? `, v${major}.${minor}` : '';
+  return last && select(source ? `Community version, from ${source}` : 'Community version', 'major', [['', 'Minor change' + number(last.communityMajor, last.communityMinor + 1)], ['true', 'Major change' + number(last.communityMajor + 1, 0)]], '');
 };
 export const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 export const deviceName = d => d.model ?? d.ident ?? 'Unnamed device';

@@ -384,7 +384,7 @@ public sealed partial class Repository
         // The server's author and time are the ones to keep for revisions it accepted under the signed-in name.
         foreach (var r in batch.Revisions) Execute(db, tx, "UPDATE revisions SET author = $a, created_at = $c WHERE id = $id", ("$a", r.Author), ("$c", Date(r.CreatedAt)), ("$id", r.Id));
         // So is its community number. A server from before these numbers sends none, and then the one from here stays.
-        foreach (var r in batch.Revisions.Where(r => r.CommunityMajor > 0)) Execute(db, tx, "UPDATE revisions SET community_major = $a, community_minor = $b WHERE id = $id", ("$a", r.CommunityMajor), ("$b", r.CommunityMinor), ("$id", r.Id));
+        foreach (var r in batch.Revisions.Where(r => r.CommunityMajor > 0)) Execute(db, tx, "UPDATE revisions SET community_major = $a, community_minor = $b, community_base = $v WHERE id = $id", ("$a", r.CommunityMajor), ("$b", r.CommunityMinor), ("$v", r.CommunityBase), ("$id", r.Id));
         foreach (var id in batch.Revisions.Select(r => r.DeviceId).Concat(batch.Pictures.Select(p => p.DeviceId)).Concat(batch.Marks.Select(m => m.DeviceId)).Distinct()) Refresh(db, tx, id);
         if (cursor is not null)
             Execute(db, tx, "INSERT INTO meta VALUES ('sync_cursor', $v) ON CONFLICT (key) DO UPDATE SET value = $v", ("$v", cursor.Value.ToString()));

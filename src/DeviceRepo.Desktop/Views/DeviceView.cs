@@ -246,7 +246,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
         if (await OpenFiles(this, "Add a revision", false) is not [var file]) return;
         var notes = Input(lines: 3);
         var ours = new CheckBox { Content = "This file was changed by us, not released by the vendor" };
-        var (number, major) = CommunityChoice(l);
+        var (number, major) = CommunityChoice(l, null);
         number?.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(CheckBox.IsChecked)) { Source = ours });
         if (await Dialogs.Form(this, "Add a revision", Col(12, Text(file.Name, "mono"), Field("What changed?", notes), ours, number), "Add", () =>
         {

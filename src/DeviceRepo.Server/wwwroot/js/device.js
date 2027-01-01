@@ -110,14 +110,14 @@ async function fileView(d, lines, params) {
     const editor = h('textarea', { class: 'editor', spellcheck: false, 'aria-label': 'File contents' }); editor.value = text;
     const first = editor.value;
     const notes = field('What did you change?', 'notes', '', { required: true });
-    const number = communityChoice(line);
+    const number = communityChoice(line, r.sourceVersion);
     const leave = e => { if (editor.value !== first) e.preventDefault(); };
     addEventListener('beforeunload', leave); addEventListener('hashchange', () => removeEventListener('beforeunload', leave), { once: true });
     editor.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); editor.setRangeText('\t', editor.selectionStart, editor.selectionEnd, 'end'); } });
     return h('div', { class: 'page' }, head(button('Cancel', async () => { if (editor.value === first || await confirm('Leave without saving?', 'Your changes to this file will be lost.', 'Leave')) navigate(back); }),
       button('Save as new revision', async () => {
         const saved = await api('POST', `/revisions/${r.id}/edit`, { text: editor.value, notes: notes.querySelector('input').value, major: number?.querySelector('select').value === 'true' });
-        if (saved.warning && saved.warning !== r.warning) toast('Saved, but check the file. ' + saved.warning, true); else toast(`Saved as community v${saved.communityVersion}.`);
+        if (saved.warning && saved.warning !== r.warning) toast('Saved, but check the file. ' + saved.warning, true); else toast(`Saved as community v${saved.communityVersion} from ${saved.communityBase}.`);
         navigate(back);
       }, { kind: 'primary' })),
       line && line.currentId !== r.id && h('div', { class: 'note warning' }, 'This is not the current revision. Saving it next to newer changes creates a conflict to resolve.'), notes, number, editor);

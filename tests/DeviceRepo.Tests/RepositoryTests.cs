@@ -90,14 +90,40 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(("1.1", "2.0", "2.1"), (two.CommunityVersion, three.CommunityVersion, Save(three.Id, "; 4").CommunityVersion));
         // What comes back has the number that it had, and the vendor's file has none.
         Assert.Equal(("1.1", null), (_repo.Restore(two.Id, "pat").CommunityVersion, _repo.Restore(original.Id, "pat").CommunityVersion));
-        // A number is not used again, also if its file was deleted. A newer file of the vendor does not start over.
+        // A number is not used again, also if its file was deleted.
         var five = Save(original.Id, "; 5"); Assert.Equal("2.2", five.CommunityVersion);
         _repo.DeleteRevision(five.Id, "pat");
-        var newer = _repo.Import([new InputFile("EXWO0ABC.gsd", Samples.Bytes(text + "; vendor"))], new() { DeviceId = first.DeviceId })[0];
-        Assert.Null(_repo.GetRevision(newer.RevisionId!).CommunityVersion);
-        Assert.Equal("2.3", Save(newer.RevisionId!, "; 6").CommunityVersion);
-        var ours = _repo.Import([new InputFile("EXWO0ABC.gsd", Samples.Bytes(text + "; ours"))], new() { DeviceId = first.DeviceId, Modified = true, Major = true })[0];
-        Assert.Equal("3.0", _repo.GetRevision(ours.RevisionId!).CommunityVersion);
+        Assert.Equal("2.3", Save(original.Id, "; 6").CommunityVersion);
+    }
+
+    [Fact]
+    public void Each_version_of_the_vendors_file_has_a_count_of_its_own()
+    {
+        (string, string) Id(Revision r) => (r.CommunityVersion!, r.CommunityBase!);
+        string Gsd(string version, string line = "") => Samples.Gsd().Replace("Revision = \"V1.0\"", "Revision = \"" + version + "\"") + line;
+        Revision Put(string text, bool ours = false, bool major = false) =>
+            _repo.GetRevision(_repo.Import([new InputFile("EXWO0ABC.gsd", Samples.Bytes(text))], new() { Modified = ours, Major = major })[0].RevisionId!);
+        Revision Save(Revision on, string line, bool major = false) => _repo.SaveText(on.Id, _repo.GetText(on).Text + line + "\n", "x", "pat", major);
+        var first = Put(Gsd("V2.3"));
+        var edit = Save(first, "; a"); var next = Save(edit, "; b");
+        Assert.Equal([("1.0", "V2.3"), ("1.1", "V2.3")], new[] { Id(edit), Id(next) });
+        // A newer and an older release start at 1.0 again, and the count of the first goes on where it was.
+        var newer = Put(Gsd("V2.4")); var older = Put(Gsd("V1.2"));
+        Assert.Null(newer.CommunityVersion);
+        var onNewer = Save(newer, "; c");
+        Assert.Equal([("1.0", "V2.4"), ("1.0", "V1.2"), ("2.0", "V2.3")], new[] { Id(onNewer), Id(Save(older, "; d")), Id(Save(next, "; e", major: true)) });
+        // What was restored belongs to its own source and not to the file that was current before.
+        // Edits of two releases side by side are a conflict, and the one that is kept has its number still.
+        Assert.Equal(("1.0", "V2.4"), Id(_repo.ResolveConflict(onNewer.Id, null, "pat")));
+        var back = _repo.Restore(edit.Id, "pat");
+        Assert.Equal([("1.0", "V2.3"), ("2.1", "V2.3")], new[] { Id(back), Id(Save(back, "; f")) });
+        // Another version number in the text makes it no other file of the vendor.
+        var renamed = _repo.SaveText(onNewer.Id, _repo.GetText(onNewer).Text.Replace("V2.4", "V1.2"), "x", "pat");
+        Assert.Equal(("V1.2", ("1.1", "V2.4")), (renamed.VendorRevision, Id(renamed)));
+        // A file that was edited elsewhere goes by the version that it states, or else by the current file.
+        Assert.Equal([("2.0", "V1.2"), ("1.2", "V2.4")], new[] { Id(Put(Gsd("V1.2", "; ours\n"), true, true)), Id(Save(renamed, "; g")) });
+        Thread.Sleep(5); var last = Save(renamed, "; h"); Thread.Sleep(5);
+        Assert.Equal(("1.3", last.Id, ("1.4", "V2.4")), (last.CommunityVersion, _repo.GetDevice(first.DeviceId).Lines[0].CurrentId, Id(Put(Gsd("V9", "; ours\n"), true))));
     }
 
     [Theory, InlineData(false), InlineData(true)]
@@ -117,7 +143,7 @@ public sealed class RepositoryTests : IDisposable
         using (var db = new SqliteConnection($"Data Source={Path.Combine(folder, "library.db")};Pooling=False"))
         {
             db.Open(); using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; PRAGMA user_version = 6"; c.ExecuteNonQuery();
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; PRAGMA user_version = 6"; c.ExecuteNonQuery();
         }
         using var repo = new Repository(folder, server);
         Assert.Equal(["1.0", "1.1", "1.0", null], repo.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
@@ -205,7 +231,7 @@ public sealed class RepositoryTests : IDisposable
         {
             db.Open();
             using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE devices DROP COLUMN document_count; ALTER TABLE pictures DROP COLUMN kind; ALTER TABLE pictures DROP COLUMN size; DROP TABLE offline; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 1";
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE devices DROP COLUMN document_count; ALTER TABLE pictures DROP COLUMN kind; ALTER TABLE pictures DROP COLUMN size; DROP TABLE offline; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 1";
             c.ExecuteNonQuery();
         }
         using var repo = new Repository(folder, false);
@@ -226,7 +252,7 @@ public sealed class RepositoryTests : IDisposable
         {
             db.Open();
             using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 2";
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; ALTER TABLE projects DROP COLUMN site; ALTER TABLE projects DROP COLUMN area; ALTER TABLE projects DROP COLUMN plc; INSERT INTO meta VALUES ('sync_cursor', '7'); PRAGMA user_version = 2";
             c.ExecuteNonQuery();
         }
         using var repo = new Repository(folder, false);
@@ -249,7 +275,7 @@ public sealed class RepositoryTests : IDisposable
         {
             db.Open();
             using var c = db.CreateCommand();
-            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; PRAGMA user_version = 3";
+            c.CommandText = "ALTER TABLE revisions DROP COLUMN community_major; ALTER TABLE revisions DROP COLUMN community_minor; ALTER TABLE revisions DROP COLUMN community_base; ALTER TABLE project_items DROP COLUMN installed; DROP TABLE marks; ALTER TABLE devices DROP COLUMN trust; DROP TABLE project_version_files; DROP TABLE project_versions; PRAGMA user_version = 3";
             c.ExecuteNonQuery();
         }
         using var repo = new Repository(folder, false);

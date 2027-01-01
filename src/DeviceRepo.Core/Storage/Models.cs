@@ -49,7 +49,11 @@ public sealed record Revision
     /// <summary>The number that an edited file gets here, beside the vendor's own. Zero for files as supplied.</summary>
     public int CommunityMajor { get; init; }
     public int CommunityMinor { get; init; }
+    /// <summary>The <see cref="SourceVersion"/> of the vendor's file that an edited one was made from. Each has a count of its own.</summary>
+    public string? CommunityBase { get; init; }
     public string? CommunityVersion => CommunityMajor > 0 ? $"{CommunityMajor}.{CommunityMinor}" : null;
+    /// <summary>What edits of this file are counted under: the vendor's version, or a date if the file states none.</summary>
+    public string? SourceVersion => Origin == Origins.Modified ? CommunityBase : VendorRevision is null ? FileDate ?? $"file of {CreatedAt.UtcDateTime:yyyy-MM-dd}" : VendorRevision[..Math.Min(VendorRevision.Length, 100)];
     public string? FileDate { get; init; }
     /// <summary>An older vendor release that was added after a newer one, so it never becomes the current file.</summary>
     public bool Historical { get; init; }
@@ -153,7 +157,7 @@ public sealed record ImportOptions
     /// <summary>For a modified file: whether its community number goes up by a major one.</summary>
     public bool Major { get; init; }
     /// <summary>For a modified file that has a community number elsewhere. It keeps that one if it is free here.</summary>
-    public (int Major, int Minor)? Community { get; init; }
+    public (int Major, int Minor, string? Base)? Community { get; init; }
     /// <summary>Whether a file may bring back a device or a revision that was deleted. On a server only administrators may, apart from what the author deleted.</summary>
     public bool MayPutBack { get; init; } = true;
 }

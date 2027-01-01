@@ -30,14 +30,14 @@ internal sealed class FileView : UserControl
         var search = SearchPanel.Install(editor);
 
         var notes = Input(hint: "What did you change?");
-        var (number, major) = CommunityChoice(line);
+        var (number, major) = CommunityChoice(line, r.SourceVersion);
         async Task Leave() { if (!edit || !editor.IsModified || await Dialogs.Confirm(this, "Leave without saving?", "Your changes to this file will be lost.", "Leave")) main.GoBack(); }
         var title = Lead(Ui.Button(null, Leave, "back", "plain", "Back"), Col(0, Text(r.FileName, "mono"), Text($"{Name(detail.Device)}, {Date(r.CreatedAt)}", "muted small")));
         Control head = edit
             ? Head(title, Ui.Button("Cancel", Leave), Ui.Button("Save as new revision", () =>
             {
                 var saved = repo.SaveText(r.Id, editor.Text, notes.Text, main.State.Author, major());
-                main.Toast(saved.Warning is not null && saved.Warning != r.Warning ? "Saved, but check the file. " + saved.Warning : $"Saved as community v{saved.CommunityVersion}.", saved.Warning is not null && saved.Warning != r.Warning);
+                main.Toast(saved.Warning is not null && saved.Warning != r.Warning ? "Saved, but check the file. " + saved.Warning : $"Saved as community v{saved.CommunityVersion} from {saved.CommunityBase}.", saved.Warning is not null && saved.Warning != r.Warning);
                 main.GoBack();
             }, null, "primary"))
             : Head(title, Ui.Button("Find", () => { search.Open(); search.Focus(); }, "search", tip: "Ctrl+F"), Ui.Button("Save as", () => Dialogs.SaveRevision(main, r), "export"), Ui.Button("Edit", () => main.Replace("browse", () => new FileView(main, revisionId, true)), "edit"));

@@ -268,12 +268,14 @@ The character set of the file is kept. A changed GSDML or IODD file may be refus
 
 ## Community versions
 
-An edited file has a version number of its own beside the vendor's, for example **Revision V2.3 · Community v1.0**. The vendor's number is read from the file and only changes if you change it in the text.
+An edited file has a version number of its own beside the vendor's, with the version of the vendor's file that it was made from, for example **Community v1.0 from V2.3**. The vendor's number is read from the file and only changes if you change it in the text.
 
-- The first edit of a file is v1.0. Each later one raises the number after the point: v1.1, v1.2 and so on.
+- The first edit of a vendor's version is v1.0. Each later one raises the number after the point: v1.1, v1.2 and so on.
 - For a larger change, choose **Major change** under **Community version** before you save. After v1.2 that gives v2.0. The choice is there from the second edit on.
-- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**.
-- Each variant and language counts by itself. The count goes on when a newer file of the vendor arrives, and the number of a deleted edit is not used again.
+- Each version of the vendor's file has a count of its own. The first edit of V2.4 is v1.0 again, and so is the first edit of an older V1.2. If you go on with an edit of V2.3, its count goes on too.
+- If the vendor's file states no version, its date stands there instead. Two files of the vendor that state the same version share one count.
+- A file that you add with **Add revision** is counted too if you tick **This file was changed by us**. It belongs to the vendor's version that it states, or to the current file if that version is not in the library.
+- Each variant and language counts by itself, and the number of a deleted edit is not used again.
 - **Restore** brings an earlier edit back with the number that it had.
 - If two people edit the same file offline, the server may give the edit that arrives later the next free number.
 

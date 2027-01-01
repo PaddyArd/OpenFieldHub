@@ -138,7 +138,7 @@ public sealed class ServerTests : IDisposable
         // What an app sends that knows of no numbers. A number on a vendor's file is not taken.
         var batch = older.GetChanges(0, As("boss")).Changes;
         foreach (var r in batch.Revisions) Library.SaveUpload(older.GetContent(r), "boss");
-        batch = batch with { Revisions = [.. batch.Revisions.Select(r => r with { Seq = 0, CommunityMajor = r.Origin == Origins.Vendor ? 5 : 0, CommunityMinor = 0 })] };
+        batch = batch with { Revisions = [.. batch.Revisions.Select(r => r with { Seq = 0, CommunityMajor = r.Origin == Origins.Vendor ? 5 : 0, CommunityMinor = 0, CommunityBase = null })] };
         Assert.Empty(Library.ApplyPush(batch, "boss", true).Rejected);
         string?[] expected = ["1.0", null];
         Assert.Equal(expected, Library.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));
@@ -149,7 +149,7 @@ public sealed class ServerTests : IDisposable
         using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(Library.Folder, "library.db")};Pooling=False"))
         {
             db.Open(); using var c = db.CreateCommand();
-            c.CommandText = "UPDATE meta SET value = value + 1 WHERE key = 'seq'; UPDATE revisions SET community_major = 0, seq = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'seq')"; c.ExecuteNonQuery();
+            c.CommandText = "UPDATE meta SET value = value + 1 WHERE key = 'seq'; UPDATE revisions SET community_major = 0, community_base = NULL, seq = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'seq')"; c.ExecuteNonQuery();
         }
         Assert.True((await Sync(app, "ann")).Received > 0);
         Assert.Equal(expected, app.GetDevice(id).Lines[0].Revisions.Select(r => r.CommunityVersion));

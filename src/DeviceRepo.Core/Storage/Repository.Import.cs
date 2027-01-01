@@ -141,7 +141,7 @@ public sealed partial class Repository
                 Notes = Blank(options.Notes), Author = options.Author, CreatedAt = now, ParentId = historical ? null : current?.Id, Historical = historical,
             };
             if (options.Modified)
-                revision = options.Community is { } number ? WithFreeNumber(db, tx, revision with { CommunityMajor = number.Major, CommunityMinor = number.Minor }) : WithNextNumber(db, tx, revision, options.Major);
+                revision = options.Community is { } number ? WithFreeNumber(db, tx, revision with { CommunityMajor = number.Major, CommunityMinor = number.Minor, CommunityBase = number.Base }) : WithNextNumber(db, tx, revision, options.Major);
             var comesBack = device.Deleted && !IsPurged(db, tx, id) || returns && !IsPurged(db, tx, revisionId);
             SaveDevice(db, tx, device with { Deleted = false, UpdatedAt = now, UpdatedBy = options.Author });
             if (duplicate is null) { InsertRevision(db, tx, revision); CheckSignature(db, tx, revision, file.Data); }

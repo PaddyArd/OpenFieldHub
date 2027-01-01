@@ -95,7 +95,7 @@ public sealed class CatalogueClient : IDisposable
             var edited = r.Origin == Origins.Modified;
             var result = library.Import([new InputFile(name, data)], new ImportOptions
             {
-                Author = author, MayPutBack = mayPutBack, Variant = line.Variant, Modified = edited, Community = r.CommunityMajor > 0 ? (r.CommunityMajor, r.CommunityMinor) : null, Vendor = there.Device.Vendor, Model = there.Device.Model, Ident = there.Device.Ident,
+                Author = author, MayPutBack = mayPutBack, Variant = line.Variant, Modified = edited, Community = r.CommunityMajor > 0 ? (r.CommunityMajor, r.CommunityMinor, r.CommunityBase) : null, Vendor = there.Device.Vendor, Model = there.Device.Model, Ident = there.Device.Ident,
                 Notes = $"Copied from {_catalogue.Url} on {DateTimeOffset.UtcNow:yyyy-MM-dd}, where it was {TrustStates.Label(state)}. SHA-256 {r.Sha256}",
             }).Single();
             results.Add(result);
