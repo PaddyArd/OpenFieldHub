@@ -6,9 +6,15 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ## Not released yet
 
+## 3.2.0, 2 January 2027
+
 ### Before you update
 
-- Update the server before the apps, so that everyone sees the same community versions. The library is changed at the first start, and earlier versions of the program cannot open it after that. A copy from before is kept as `library-before-upgrade.db`.
+- **There is no way back without a copy.** The library is changed at the first start, on the server and in each app, and version 3.1 and earlier cannot open it after that. Back up the server first. The Update button makes a backup by itself. Each library also keeps its database from before as `library-before-upgrade.db`, but not what you add later.
+- **Exports and the mirror can hold other files than before.** Where a device has an edited file, they now take the vendor's latest version and not the edited one. If you need the edited file in an engineering tool, tick it when you export. Projects keep the files they have.
+- Update the server before the apps, and then all apps soon after. Apps of version 3.0 and 3.1 keep syncing, but still show the last edit as the current file and do not know the community versions.
+- Servers of version 2.x are updated by hand, as for 3.0.0. The server guide has the steps under *Update by hand*.
+- The Windows setup is not signed for Windows, so SmartScreen warns when you start it. Choose **More info**, then **Run anyway**.
 
 ### Added
 

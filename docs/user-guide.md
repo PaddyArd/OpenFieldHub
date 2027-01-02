@@ -1,6 +1,6 @@
 ---
 title: User guide
-subtitle: OpenFieldHub 3.1
+subtitle: OpenFieldHub 3.2
 ---
 
 OpenFieldHub keeps the description files of industrial devices, such as GSD, GSDML and EDS, with their versions, manuals, pictures and notes. There are two ways to use it:
@@ -19,13 +19,13 @@ The setup asks whether to install the **Built-in readers** for PDF, Markdown and
 **Debian and Ubuntu:** run this in the folder with the file.
 
 ```
-sudo apt install ./openfieldhub_3.1.0_amd64.deb
+sudo apt install ./openfieldhub_3.2.0_amd64.deb
 ```
 
 The built-in readers are a package of their own. Install it too if you want to read manuals in the app, and remove it with `sudo apt remove openfieldhub-readers`.
 
 ```
-sudo apt install ./openfieldhub-readers_3.1.0_amd64.deb
+sudo apt install ./openfieldhub-readers_3.2.0_amd64.deb
 ```
 
 **Other Linux systems:** unpack the `.tar.gz` and start `OpenFieldHub`. The readers are in the folder `readers`, here and in the portable zip. Delete that folder to do without them.

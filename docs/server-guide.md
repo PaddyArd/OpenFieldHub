@@ -1,6 +1,6 @@
 ---
 title: Server guide
-subtitle: OpenFieldHub 3.1
+subtitle: OpenFieldHub 3.2
 ---
 
 This guide is for the person who installs and looks after the server. The [user guide](user-guide.md) covers daily work with the web page and the apps.
@@ -721,7 +721,7 @@ Unless `UPDATE_CHECK` is `off`, the server offers the installers that match it, 
 
 ## Older versions
 
-Version 2.1 changes the database the first time it starts and saves the old one as `library-before-upgrade.db` in the volume. Version 2.0 refuses to open the changed library, so keep the backup until you are sure that you will not go back.
+Versions 2.1, 2.5, 3.0 and 3.2 change the database the first time they start, and save the old one as `library-before-upgrade.db` in the folder `library` of the volume. Earlier versions refuse to open the changed library, so keep the backup until you are sure that you will not go back.
 
 Apps of version 2.0 cannot handle manuals. Update them soon after the server.
 
