@@ -230,6 +230,14 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(latest.Id, Offered(ours));
         var next = _repo.SaveText(edit.Id, Gsd("V2.3") + "; ours 2\n", "x", "pat");
         Assert.Equal((next.Id, ""), (Offered(ours), Offered(standard)));
+
+        // Updating everything leaves an edited file alone. It only changes when it is named.
+        string InProject() => _repo.GetProject(ours, pat).Files.Single().Item.RevisionId!;
+        var drives = _repo.CreateProject(new() { Name = "Both" }, pat).Id; _repo.AddRevisionsToProject(drives, [edit.Id, old.Id], pat);
+        Assert.Equal(1, _repo.UpdateProjectFiles(drives, null, pat));
+        Assert.Equal(new[] { edit.Id, latest.Id }.Order(), _repo.GetProject(drives, pat).Files.Select(f => f.Item.RevisionId!).Order());
+        Assert.Equal((0, edit.Id), (_repo.UpdateProjectFiles(ours, null, pat), InProject()));
+        Assert.Equal((1, next.Id), (_repo.UpdateProjectFiles(ours, [_repo.GetProject(ours, pat).Files.Single().Item.Id], pat), InProject()));
     }
 
     [Theory, InlineData(false), InlineData(true)]

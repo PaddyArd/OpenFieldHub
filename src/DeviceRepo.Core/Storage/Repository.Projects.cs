@@ -187,6 +187,7 @@ public sealed partial class Repository
     });
 
     /// <summary>Moves files to the library's current revision. Nothing in a project changes unless someone asks for it here.</summary>
+    /// <param name="itemIds">The files to move, or null for all except community variants. Those could lose their edits, so they have to be named.</param>
     public int UpdateProjectFiles(string id, IReadOnlyCollection<string>? itemIds, Viewer viewer)
     {
         var updated = 0;
@@ -195,6 +196,7 @@ public sealed partial class Repository
             foreach (var item in items.Where(i => itemIds is null || itemIds.Contains(i.Id)))
             {
                 if (Newer(db, tx, item) is not { } newer) continue;
+                if (itemIds is null && FindRevision(db, tx, item.RevisionId!)?.Origin == Origins.Modified) continue;
                 SaveItem(db, tx, item with { Deleted = true });
                 SaveItem(db, tx, FromRevision(id, newer, viewer) with { Note = item.Note, Installed = item.Installed, Replaces = item.Id });
                 updated++;

@@ -99,7 +99,8 @@ internal sealed class ProjectView : UserControl, IRefreshable
         var misfits = files.Count(f => f.Firmware?.State == FirmwareStates.Out);
         if (misfits > 0) notes.Add(Note("error", $"The installed firmware of {Plural(misfits, "device")} is outside the range that the file is for. Use another revision of the file, or check the firmware."));
         var newer = files.Count(f => f.Newer is not null);
-        if (newer > 0) notes.Add(Note("warning", Head(Text($"The library has newer revisions of {Plural(newer, "file")}. The project keeps its own until you update.", wrap: true), canEdit ? Ui.Button("Update all", () => { Repo.UpdateProjectFiles(_id, null, Viewer); Refresh(); }, "sync") : null)));
+        var edited = files.Count(f => f.Newer is not null && f.Revision?.Origin == Origins.Modified);
+        if (newer > 0) notes.Add(Note("warning", Head(Text($"The library has newer revisions of {Plural(newer, "file")}. The project keeps its own until you update.{(edited > 0 && canEdit ? $" Update all leaves out {Plural(edited, "community variant")}. Look at What changed and update those one by one." : "")}", wrap: true), canEdit && newer > edited ? Ui.Button("Update all", () => { Repo.UpdateProjectFiles(_id, null, Viewer); Refresh(); }, "sync") : null)));
 
         var remove = Ui.Button("Remove", () => { Repo.RemoveFromProject(_id, _picked.ToList(), Viewer); Refresh(); }, "trash", "danger"); remove.IsVisible = _picked.Count > 0;
         var table = Panel(Head(Text(Plural(files.Count, "file"), "h2"), canEdit ? remove : null, canEdit ? Ui.Button("Add a project file", AddFile, "upload", tip: "A file only this project needs, such as a combined link GSD. It does not go into the library.") : null, canEdit ? Ui.Button("Add from library", () => _main.Open("browse"), "add") : null),
