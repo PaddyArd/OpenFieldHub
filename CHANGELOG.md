@@ -19,7 +19,7 @@ Version numbers have three parts. The first rises when the program is rebuilt or
 
 ### Changed
 
-- **The current file is the vendor's latest version.** An edited file used to take its place, and now stands below it as a community variant. The highest version counts and not the one that was added last, so an old file that you add later changes nothing. Exports and the mirror therefore have the vendor's file where they had an edited one before. Projects keep the files they have. Apps of earlier versions go on with the old rule, so update them too.
+- **The current file is the vendor's latest version.** An edited file used to take its place, and now stands below it as a community variant. The highest version counts and not the one that was added last, so an old file that you add later changes nothing. Exports and the mirror therefore have the vendor's file where they had an edited one before. Projects keep the files they have, and **Update all** in a project leaves community variants alone. They only change with **Update** beside the file itself. Apps of earlier versions go on with the old rule, so update them too.
 - **The page of a device is grouped by the vendor's version**, with the community variants below each. Edits of different versions are no conflict any more. Two edits of the same version, made without knowing of each other, still are.
 - **Restore** is only for edited files. It makes an earlier edit the latest community variant of its version.
 - **Edited here** in the filter finds every device that has an edited file, not only those where it is the current one.

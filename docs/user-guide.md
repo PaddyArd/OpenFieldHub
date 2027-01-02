@@ -338,7 +338,7 @@ A project keeps the exact files used on a job. When the library later gets a new
 2. Select devices in the Library and choose **Add to project**. The latest vendor version of each variant is added, in the neutral language or else in English. With one device you can tick other versions, languages and community variants, also several.
 3. Add files that belong only to this job, such as a combined link GSD, with **Add a project file**. They do not go into the library.
 
-When there is a newer vendor version in the library, **What changed** compares it and **Update** takes it over. **Update all** does so for the whole project. A file that you took as a community variant goes on with the next edit of the same version, or with a later version of the vendor if there is no such edit. Look at **What changed** first then, because the vendor's file does not have your changes.
+When there is a newer vendor version in the library, **What changed** compares it and **Update** takes it over. **Update all** does so for the whole project, except for community variants. Those only change when you choose **Update** beside the file itself. A file that you took as a community variant goes on with the next edit of the same version, or with a later version of the vendor if there is no such edit. Look at **What changed** first then, because the vendor's file does not have your changes.
 
 A note at the top counts the files that are Unverified, a Community Draft or have a broken signature. Check them before you use them on a machine.
 
