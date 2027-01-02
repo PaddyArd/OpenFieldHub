@@ -307,13 +307,26 @@ Choose two files under **Compare**, or tick two revisions of a device. The older
 
 # Export
 
-Export devices in three ways:
+Export devices in four ways:
 
 - One device: **Export** on its page. Under **Versions**, tick the vendor versions and community variants that you want.
 - Several: tick them in the Library, then **Export**.
 - A whole search result: **Export result** in the Library.
+- Devices from several searches: collect them in the [basket](#collect-devices-in-the-basket), then export them together.
 
 You get a zip with one folder for each vendor and device, or with all files in one folder for engineering tools that import a folder. With several devices it has the latest vendor version of each file. Tick **Also older vendor versions and community variants** to get them all. You can include the pictures and the manuals too. If the zip has several versions of a file, one is in the folder of the device: the current one, or else the latest. The others are under `other versions`, in folders such as `V2.3, community v1.0`. The app first fetches the files that are not on your computer. `contents.csv` in the zip lists the files and opens in Excel. It has the source of each file and what it fits.
+
+## Collect devices in the basket
+
+![The export basket](images/web-basket.png)
+
+1. Look around in the Library and choose **Add to basket**: for the devices that you ticked, on the page of a device, or beside one version of a file there. The menu shows how many devices are in the basket.
+2. Open **Basket**. Each device gives its current files. Choose **Versions** to tick others, or the cross to take a device out.
+3. Choose **Export**. You get one zip with everything.
+
+The basket stays full after an export, until you choose **Empty the basket**. Each browser and each app has a basket of its own, and nobody else sees it. A device without chosen versions always gives the latest ones, also if a newer one arrives while it is in the basket. What is deleted from the library leaves the basket, and the page says so.
+
+On the web page a basket holds up to 1000 devices. Visitors who look around without signing in have one too.
 
 # Projects
 

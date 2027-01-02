@@ -89,6 +89,7 @@ public sealed class AccessTests : IDisposable
         vv GET /api/revisions/{id}/file
         vv GET /api/revisions/{id}/text
         vv POST /api/export
+        vv POST /api/export/basket
         vv POST /api/export/supporting
         vv POST /api/revisions/{id}/export
         uv * /api/{**rest}

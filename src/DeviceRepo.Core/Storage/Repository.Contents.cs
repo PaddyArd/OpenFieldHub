@@ -71,6 +71,9 @@ public sealed partial class Repository
         return CanRead(db, null, sha, viewer);
     }
 
+    /// <summary>Whether this device is in the library and not deleted.</summary>
+    public bool HasDevice(string id) { using var db = Open(); return FindDevice(db, null, id) is { Deleted: false }; }
+
     /// <summary>Whether a visitor who has not signed in may see this device. Templates belong to Siemens, and are no device files.</summary>
     public bool IsOpenToVisitors(string deviceId)
     {

@@ -84,6 +84,7 @@ nav.side .brand img { width: 17.8rem; height: auto; } nav.side .brand .mark { di
 nav.side svg.i { width: 2rem; height: 2rem; }
 nav.side a, nav.side button { position: relative; color: var(--text); background: none; border: 0; border-radius: var(--r); padding: .7rem 1rem; min-height: 3.8rem; display: flex; gap: 1.2rem; align-items: center; white-space: nowrap; width: 100%; font-weight: 500; flex: none; }
 nav.side .label { overflow: hidden; text-overflow: ellipsis; }
+nav.side .count { margin-left: .7rem; padding: 0 .6rem; border-radius: 1rem; background: var(--accent); color: var(--window); font-size: 1.15rem; font-weight: 650; }
 nav.side a:hover, nav.side button:hover { background: var(--hover); text-decoration: none; }
 nav.side a.on { background: var(--raised); font-weight: 650; }
 nav.side a.on::before { content: ""; position: absolute; left: 0; top: 1rem; bottom: 1rem; width: 3px; border-radius: 2px; background: var(--accent); }
@@ -249,6 +250,7 @@ div.write { overflow: auto; border: 1px solid var(--line); border-radius: var(--
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: .8rem; } legend { padding: 0 0 .6rem; }
 input[type=checkbox]:indeterminate { background: var(--accent); border-color: var(--accent); }
 input[type=checkbox]:indeterminate::before { content: ""; width: .9rem; height: .2rem; background: var(--window); }
+.row.keep { flex-wrap: nowrap; }
 .tree { border: 1px solid var(--line2); border-radius: var(--r); background: var(--window); padding: .6rem; max-height: 32rem; overflow: auto; }
 .tree .node { display: flex; align-items: center; gap: .4rem; min-height: 3.2rem; padding: .3rem 0; }
 .tree .kids { margin-left: 2.4rem; }

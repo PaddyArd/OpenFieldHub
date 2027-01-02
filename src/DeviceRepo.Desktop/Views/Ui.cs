@@ -24,6 +24,7 @@ internal static class Ui
     private static readonly Dictionary<string, string> Paths = new()
     {
         ["browse"] = "M3 3.5H17V16.5H3ZM3 7.5H17M8 7.5V16.5",
+        ["basket"] = "M2 8H18L16 17H4ZM6 8L9 3M14 8L11 3M8 11V14M12 11V14",
         ["project"] = "M2.5 5H8L10 7H17.5V16H2.5ZM6 11.5H14",
         ["add"] = "M10 4V16M4 10H16",
         ["compare"] = "M3 4H8.5V16H3ZM11.5 4H17V16H11.5ZM5 8H6.5M5 11H6.5M13.5 8H15M13.5 11H15",

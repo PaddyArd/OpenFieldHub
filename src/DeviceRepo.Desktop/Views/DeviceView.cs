@@ -28,7 +28,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
         var state = _main.State;
         var compare = Ui.Button("Compare selected", () => CompareSelected(), "compare"); compare.IsVisible = false;
         var head = Head(Lead(Ui.Button(null, _main.GoBack, "back", "plain", "Back"), Text(Name(d), "h1", true)), d.Deleted ? Tag("Deleted", "bad") : null, compare,
-            !state.ChoosesOffline || d.Deleted ? null : OfflineButton(), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [_id], []), "project"), Ui.Button("Export", () => Dialogs.Export(_main, [_id]), "export"), Ui.Button("Edit details", () => EditDetails(d), "edit"),
+            !state.ChoosesOffline || d.Deleted ? null : OfflineButton(), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [_id], []), "project"), Ui.Button("Add to basket", () => BasketView.Add(_main, [_id]), "basket", tip: "Collect devices, and export them together"), Ui.Button("Export", () => Dialogs.Export(_main, [_id]), "export"), Ui.Button("Edit details", () => EditDetails(d), "edit"),
             d.Deleted ? !state.CanPutBack(d) ? null : Ui.Button("Put back", () => { Repo.SetDeviceDeleted(_id, false, state.Author); Refresh(); }) : Ui.Button(null, async () =>
             {
                 if (!await Dialogs.Confirm(this, "Delete this device?", $"{Name(d)} and its history will leave the library here{(state.Settings.Server is null ? "" : " and, after a sync, everywhere else")}. You can restore it from the recycle bin.", "Delete")) return;
@@ -104,7 +104,7 @@ internal sealed class DeviceView : UserControl, IRefreshable
                 r.IsText ? Ui.Button("View", () => _main.ShowFile(r.Id, false), null, "plain") : null, r.IsText ? Ui.Button("Edit", () => _main.ShowFile(r.Id, true), null, "plain") : null,
                 Ui.Button("Source", async () => { if (await TrustDialogs.Set(this, _main.State, _trust[r.Id].State, _trust[r.Id].Note, false, (s, n) => Repo.SetTrust([r.Id], s, n, _main.State.Author, _main.State.MayVerify))) Refresh(); }, null, "plain", "Say where this file comes from"),
                 Ui.Button("Fits", async () => { if (await TrustDialogs.Fits(this, r, _trust[r.Id], c => Repo.SetCompatibility(r.Id, c, _main.State.Author))) Refresh(); }, null, "plain", "Enter the bus revision and firmware that this file is for"),
-                Ui.Button("Save as", () => Dialogs.SaveRevision(_main, r), null, "plain"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [], [r.Id]), null, "plain"),
+                Ui.Button("Save as", () => Dialogs.SaveRevision(_main, r), null, "plain"), Ui.Button("Add to basket", () => BasketView.AddVersion(_main, r), null, "plain", "Collect this version, to export it together with others"), Ui.Button("Add to project", () => Dialogs.AddToProject(_main, [], [r.Id]), null, "plain"),
                 r.Origin == Origins.Modified && !l.EndIds.Contains(r.Id) && !l.Conflict ? Ui.Button("Restore", () => { Repo.Restore(r.Id, _main.State.Author); _main.Toast("Restored as the latest variant of its version."); Refresh(); }, null, "plain") : null,
                 Ui.Button(null, async () => { if (await Dialogs.Confirm(this, "Delete this revision?", $"{r.FileName} from {Date(r.CreatedAt)} will leave the history.{InBin}", "Delete")) { Repo.DeleteRevision(r.Id, _main.State.Author); Refresh(); } }, "trash", "plain", "Delete this revision"));
             var item = new Border { Padding = new Thickness(11, 9, 10, 9), BorderThickness = new Thickness(3, 0, 0, 1), Child = acts };

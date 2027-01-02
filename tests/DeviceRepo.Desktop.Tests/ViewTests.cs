@@ -322,6 +322,20 @@ public sealed class ViewTests : IDisposable
         Assert.Equal(5, export.GetVisualDescendants().OfType<CheckBox>().Count(c => c.IsEffectivelyVisible));
         export.Close();
 
+        // The basket takes the current files of a device or one version, and forgets what is not in the library any more.
+        var drive = state.Repository.Search(new() { Formats = ["EDS"] }).Items[0].Id;
+        window.Open("basket"); await Settle(); Shot(window, "basket-empty");
+        BasketView.Add(window, [drive]); BasketView.Add(window, [drive, id]); BasketView.AddVersion(window, line.Revisions[1]);
+        Assert.Equal([null, 2], new[] { drive, id }.Select(d => state.Settings.Basket[d]?.Count));
+        window.Open("basket"); await Settle(); Shot(window, "basket"); AssertFits(window, "basket");
+        Click("Export"); await Settle(); Shot(window.OwnedWindows.Single(), "basket-export"); window.OwnedWindows.Single().Close();
+        Click("Versions"); await Settle();
+        Assert.Equal([null, null, true, true, false], window.OwnedWindows.Single().GetVisualDescendants().OfType<CheckBox>().Select(t => t.IsChecked)); window.OwnedWindows.Single().Close();
+        state.Repository.DeleteRevision(line.Revisions[1].Id, "pat"); state.Repository.SetDeviceDeleted(drive, true, "pat");
+        window.Open("basket"); await Settle();
+        Assert.Equal([line.Revisions[0].Id], Assert.Single(state.Settings.Basket).Value!);
+        state.Repository.SetDeviceDeleted(drive, false, "pat");
+
         window.Open("browse"); await Settle();
         window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText!.StartsWith("Vendor, model")).Text = "drive";
         await Task.Delay(300); await Settle();

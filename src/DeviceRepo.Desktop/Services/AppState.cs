@@ -25,6 +25,8 @@ public sealed record Settings
     public string? SkippedVersion { get; init; }
     /// <summary>Copies of the offline files in ordinary folders. Off until someone turns it on.</summary>
     public MirrorOptions Mirror { get; init; } = new();
+    /// <summary>The devices in the export basket, each with the files that were chosen, or null for the current ones.</summary>
+    public Dictionary<string, List<string>?> Basket { get; init; } = [];
 }
 
 public enum SyncState { NotConnected, Idle, Running, Offline, SignInNeeded, UpdateNeeded, CertificateProblem }

@@ -82,6 +82,7 @@ public sealed class DemoTests : IDisposable
         PATCH /api/projects/{id}
         POST /api/devices/{id}/restore
         POST /api/export
+        POST /api/export/basket
         POST /api/export/supporting
         POST /api/notes/preview
         POST /api/projects

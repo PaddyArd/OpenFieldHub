@@ -141,7 +141,7 @@ public sealed partial class Repository
     public NeededContents NeededForExport(IEnumerable<string> deviceIds, ExportOptions options)
     {
         var devices = deviceIds.Distinct().Select(GetDevice).ToList();
-        return new NeededContents([.. devices.SelectMany(d => d.Lines).SelectMany(l => Exported(l, options)).Select(r => r.Sha256).Distinct()],
+        return new NeededContents([.. devices.SelectMany(d => d.Lines.SelectMany(l => Exported(d, l, options))).Select(r => r.Sha256).Distinct()],
             [.. devices.SelectMany(d => Chosen(d, options.Pictures, options.Documents)).Select(a => a.Sha256).OfType<string>().Distinct()]);
     }
 

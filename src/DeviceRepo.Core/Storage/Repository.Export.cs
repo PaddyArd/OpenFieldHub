@@ -8,7 +8,7 @@ public sealed record ExportOptions
 {
     /// <summary>Every revision instead of only the current ones.</summary>
     public bool AllRevisions { get; init; }
-    /// <summary>Exactly the files to take, in place of the current ones. Several versions of one file are possible.</summary>
+    /// <summary>Exactly the files to take of a device, in place of its current ones. A device without any here gives its current files.</summary>
     public IReadOnlyCollection<string> Chosen { get; init; } = [];
     public bool Pictures { get; init; } = true;
     public bool Documents { get; init; } = true;
@@ -35,7 +35,7 @@ public sealed partial class Repository
             var folder = options.Flat ? "" : DeviceFolder(device);
             foreach (var line in lines)
             {
-                var exported = Exported(line, options);
+                var exported = Exported(detail, line, options);
                 var first = exported.Find(r => r.Id == line.CurrentId) ?? exported.FirstOrDefault();
                 foreach (var revision in exported)
                 {
@@ -53,8 +53,12 @@ public sealed partial class Repository
         return count;
     }
 
-    private static List<Revision> Exported(RevisionLine line, ExportOptions options) => options.AllRevisions ? line.Revisions
-        : [.. line.Revisions.Where(r => options.Chosen.Count > 0 ? options.Chosen.Contains(r.Id) : r.Id == line.CurrentId)];
+    private static List<Revision> Exported(DeviceDetail device, RevisionLine line, ExportOptions options)
+    {
+        if (options.AllRevisions) return line.Revisions;
+        var chosen = options.Chosen.Count > 0 && device.Lines.Any(l => l.Revisions.Any(r => options.Chosen.Contains(r.Id)));
+        return [.. line.Revisions.Where(r => chosen ? options.Chosen.Contains(r.Id) : r.Id == line.CurrentId)];
+    }
 
     /// <summary>For the list of contents. What a person typed is marked, so that nobody takes it for something that the file says.</summary>
     private static string?[] TrustCells(FileTrust? trust)

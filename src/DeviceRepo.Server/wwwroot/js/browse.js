@@ -1,5 +1,6 @@
 import { versionTree, tickedVersions, check, h, fill, supporting, icon, button, iconButton, get, download, dialog, select, language, date, plural, deviceName, community, block, toast, confirm, api, pill, formatIcon } from './ui.js';
 import { navigate, state } from './main.js';
+import { addDevices } from './basket.js';
 import { addToProject } from './projects.js';
 import { downloadRevision } from './device.js';
 import { trustBadge, trustBadges, trustLabel, setTrust } from './trust.js';
@@ -104,7 +105,7 @@ export async function browse(params) {
       h('h3', null, plural(files.length, 'current file')), files.map(({ l, r }) => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'mono pre' }, r.fileName), h('div', { class: 'small muted' }, [language(l.language), r.vendorRevision, community(r), plural(l.revisions.length, 'revision')].filter(Boolean).join(', ')), trustBadge(data.trust[r.id].state)),
         iconButton('Download ' + r.fileName, 'download', () => downloadRevision(r, data)))),
       [['Manuals and documents', data.documents.filter(a => !a.url)], ['Links', data.documents.filter(a => a.url)]].map(([title, list]) => list.length > 0 && [h('h3', null, title), list.map(a => h('div', null, a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer' }, a.caption ?? a.url) : h('a', { href: '#/read/' + a.id }, a.caption ?? a.fileName)))]),
-      h('div', { class: 'row' }, h('a', { class: 'button', href: '#/device/' + d.id }, icon('open'), 'Open device'), state.projects && button('Add to project', () => addToProject({ deviceIds: [d.id] }), { icon: 'project' })));
+      h('div', { class: 'row' }, h('a', { class: 'button', href: '#/device/' + d.id }, icon('open'), 'Open device'), button('Add to basket', () => addDevices([d.id]), { icon: 'basket' }), state.projects && button('Add to project', () => addToProject({ deviceIds: [d.id] }), { icon: 'project' })));
   }
 
   /** Ticked devices that the current search leaves out. */
@@ -112,7 +113,7 @@ export async function browse(params) {
   function names() { const all = [...picked.values()].map(d => `${d.vendor ?? ''} ${deviceName(d)}`.trim()); return all.slice(0, 8).join(', ') + (all.length > 8 ? ` and ${all.length - 8} more` : ''); }
   function drawStatus() {
     fill(status, h('span', null, plural(total, 'device')), picked.size > 0 && h('span', null, `${picked.size} selected${hidden().length ? `, ${hidden().length} not shown in this list` : ''}`));
-    fill(pickBar, picked.size === 0 && [button('Export result', () => exportDialog(null, params, total), { icon: 'download', disabled: !total }), state.adds && h('a', { class: 'button', href: '#/upload' }, icon('add'), 'Add files')], picked.size > 0 && [button('Export', () => exportDialog([...picked.keys()]), { icon: 'download' }), state.projects && button('Add to project', () => addToProject({ deviceIds: [...picked.keys()] }), { icon: 'project' }),
+    fill(pickBar, picked.size === 0 && [button('Export result', () => exportDialog(null, params, total), { icon: 'download', disabled: !total }), state.adds && h('a', { class: 'button', href: '#/upload' }, icon('add'), 'Add files')], picked.size > 0 && [button('Export', () => exportDialog([...picked.keys()]), { icon: 'download' }), button('Add to basket', () => addDevices([...picked.keys()]), { icon: 'basket', title: 'Collect devices from several searches, and export them together' }), state.projects && button('Add to project', () => addToProject({ deviceIds: [...picked.keys()] }), { icon: 'project' }),
       state.edits && !params.has('deleted') && button('Source', async () => { if (await setTrust({ deviceIds: [...picked.keys()] })) refresh(); }, { icon: 'verified', title: 'Say where the current files of these devices come from' }),
       state.edits && (params.has('deleted') ? button('Put back', async () => { for (const id of picked.keys()) await api('POST', `/devices/${id}/restore`); picked.clear(); refresh(); })
         : button('Delete', async () => { if (await confirm('Delete these devices?', `${names()}. ${hidden().length ? `${hidden().length} of these ${plural(picked.size, 'device')} ${hidden().length === 1 ? 'is' : 'are'} not in the list you see now. ` : ''}${picked.size === 1 ? 'It' : 'They'} will leave the library here and on every synced computer. You can restore ${picked.size === 1 ? 'it' : 'them'} from the recycle bin.`, 'Delete')) { for (const id of picked.keys()) await api('DELETE', '/devices/' + id); picked.clear(); refresh(); } }, { icon: 'trash', kind: 'danger' })),
@@ -125,16 +126,17 @@ export async function browse(params) {
     button('Filters', () => { filters = !filters; filters ? localStorage.removeItem('nofilters') : localStorage.setItem('nofilters', 1); layout(); }, { icon: 'filter' }), chips, h('div', { class: 'grow' }), pickBar), tabs, split, status);
 }
 
-export async function exportDialog(deviceIds, params, total) {
+/** `basket` has what was chosen for each device. Without it, a single device asks for the versions here. */
+export async function exportDialog(deviceIds, params, total, basket) {
   const many = k => params.getAll(k);
   const query = deviceIds ? null : { text: params.get('text'), formats: many('format'), vendors: many('vendor'), networks: many('network'), categories: many('category'), languages: many('language'), trust: many('trust'), withPicture: params.has('picture'), withDocument: params.has('document'), modifiedOnly: params.has('modified'), conflictsOnly: params.has('conflicts'), deletedOnly: params.has('deleted') };
   const extras = await api('POST', '/export/supporting', { deviceIds, query });
-  const lines = deviceIds?.length === 1 ? (await get('/devices/' + deviceIds[0])).lines : [];
+  const lines = deviceIds?.length === 1 && !basket ? (await get('/devices/' + deviceIds[0])).lines : [];
   const tree = versionTree(lines, lines.map(l => l.currentId));
   return dialog({
-    title: deviceIds ? `Export ${plural(deviceIds.length, 'device')}` : `Export this result, ${plural(total, "device")}`, action: 'Export',
+    title: basket ? `Export the basket, ${plural(total, 'device')}` : deviceIds ? `Export ${plural(deviceIds.length, 'device')}` : `Export this result, ${plural(total, "device")}`, action: 'Export',
     body: [select('Folders', 'flat', [['', 'One folder per vendor and device'], ['1', 'All files in one folder, for import into an engineering tool']], ''),
-      tree, deviceIds?.length !== 1 && check('Also older vendor versions and community variants', 'all'), supporting(extras)],
-    submit: (v, form) => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, revisionIds: tree && tickedVersions(form), pictures: !!v.pictures, documents: !!v.documents }),
+      tree, !basket && deviceIds?.length !== 1 && check('Also older vendor versions and community variants', 'all'), supporting(extras)],
+    submit: (v, form) => download('/export', { deviceIds, query, flat: !!v.flat, allRevisions: !!v.all, revisionIds: basket ? [...basket.values()].flatMap(x => x ?? []) : tree && tickedVersions(form), pictures: !!v.pictures, documents: !!v.documents }),
   });
 }

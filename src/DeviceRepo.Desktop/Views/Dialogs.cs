@@ -255,18 +255,26 @@ internal static class Dialogs
         void Show() { foreach (var (box, below) in branches) box.IsChecked = below.All(x => x.IsChecked == true) ? true : below.Any(x => x.IsChecked == true) ? null : false; }
     }
 
-    public static async Task Export(MainWindow main, List<string> ids)
+    public static async Task<List<string>?> ChooseVersions(MainWindow main, DeviceDetail device, List<string> ticked)
     {
-        var lines = ids.Count == 1 ? main.State.Repository.GetDevice(ids[0]).Lines : [];
+        var (tree, read) = VersionTree(device.Lines, ticked);
+        List<string>? ids = null;
+        return await Form(main, "Choose versions", Col(10, Text(Name(device.Device), wrap: true), tree), "Save", () => { ids = read(); }) ? ids : null;
+    }
+
+    /// <param name="basket">What was chosen for each device. Without it, a single device asks for the versions here.</param>
+    public static async Task Export(MainWindow main, List<string> ids, Dictionary<string, List<string>?>? basket = null)
+    {
+        var lines = ids.Count == 1 && basket is null ? main.State.Repository.GetDevice(ids[0]).Lines : [];
         var (versions, ticked) = VersionTree(lines, [.. lines.Select(l => l.CurrentId)]);
         var flat = Choice([(false, "One folder per vendor and device"), (true, "All files in one folder, for import into an engineering tool")], false);
-        var all = new CheckBox { Content = "Also older vendor versions and community variants", IsVisible = ids.Count != 1 };
+        var all = new CheckBox { Content = "Also older vendor versions and community variants", IsVisible = ids.Count != 1 && basket is null };
         var (extras, read) = Supporting(main.State.Repository.GetSupporting(ids), new(true, true));
         var missing = 0;
         ExportOptions options = new();
-        if (!await Form(main, $"Export {Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), versions, all, extras), "Export", async () =>
+        if (!await Form(main, $"Export {(basket is null ? "" : "the basket, ")}{Plural(ids.Count, "device")}", Col(12, Field("Folders", flat), versions, all, extras), "Export", async () =>
         {
-            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = all.IsChecked == true, Chosen = versions is null ? [] : ticked(), Pictures = read().Pictures, Documents = read().Documents };
+            options = new ExportOptions { Flat = (bool)Chosen(flat)!, AllRevisions = all.IsChecked == true, Chosen = basket is not null ? [.. basket.Values.OfType<List<string>>().SelectMany(x => x)] : versions is null ? [] : ticked(), Pictures = read().Pictures, Documents = read().Documents };
             missing = await Fetch(main, main.State.Repository.NeededForExport(ids, options));
         })) return;
         if (await SaveAs(main, $"device-files-{DateTime.Now:yyyy-MM-dd}.zip", s => main.State.Repository.Export(ids, s, options))) Saved(main, "The export was saved.", missing);
