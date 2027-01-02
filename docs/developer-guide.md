@@ -1,6 +1,6 @@
 ---
 title: Developer guide
-subtitle: OpenFieldHub 3.1
+subtitle: OpenFieldHub 3.2
 ---
 
 This guide explains how the software is built, so that you can change it. It assumes that you know C# and have read the [user guide](user-guide.md).
@@ -134,6 +134,7 @@ The schema is in `Repository.cs`, with its version in `SchemaVersion`. When you 
 | 4 | 2.5 | Versions of projects. |
 | 5 | 3.0 | Source and compatibility of files, and the column `trust` of `devices` for the list and the filter. Checks the signatures of packages that are there. |
 | 6 | 3.0 | The installed firmware of the files in projects and their versions. Null means that an older program saved the entry and knew nothing about it. |
+| 7 | 3.2 | Community versions of edited files. Files that were edited before get their numbers, and the current file of every line is worked out again. |
 
 The tables `recycled`, `audit`, `audit_files`, `deletion_requests` and `shared_once` came later without a new number, because older programs do not mind them. The server makes them when they are missing.
 

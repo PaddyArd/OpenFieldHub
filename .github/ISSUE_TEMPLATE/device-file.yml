@@ -34,6 +34,6 @@ body:
     id: version
     attributes:
       label: Version of OpenFieldHub
-      placeholder: 3.1.0
+      placeholder: 3.2.0
     validations:
       required: true

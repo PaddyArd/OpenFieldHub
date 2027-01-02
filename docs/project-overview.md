@@ -1,6 +1,6 @@
 ---
 title: Project overview
-subtitle: OpenFieldHub 3.1
+subtitle: OpenFieldHub 3.2
 ---
 
 This document says what the project is for, what was decided and why, and where it stands. The [user guide](user-guide.md) and the [server guide](server-guide.md) explain how to use and run it, and the [developer guide](developer-guide.md) how it is built.
@@ -68,7 +68,7 @@ OpenFieldHub gives a team one library that says which file is which, keeps every
 
 # Status
 
-Version 3.1 is complete for the requirements above. The [change register](https://github.com/TheLooneyLab/OpenFieldHub/blob/main/CHANGELOG.md) lists what each version added.
+Version 3.2 is complete for the requirements above. The [change register](https://github.com/TheLooneyLab/OpenFieldHub/blob/main/CHANGELOG.md) lists what each version added.
 
 ## Known limits
 
